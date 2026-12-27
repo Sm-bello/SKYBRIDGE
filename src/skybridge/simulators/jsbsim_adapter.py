@@ -552,6 +552,10 @@ class JSBSimBackedAdapter(BaseSimulator):
         self._init_fdm()
         return self._read_telemetry()
 
+    def get_state(self) -> SkybridgeTelemetryPacket:
+        """Retrieve current standardized telemetry state."""
+        return self._read_telemetry()
+
     def _get(self, path: str, default: float = 0.0) -> float:
         try:
             v = self.fdm[path]  # type: ignore[attr-defined]
@@ -759,8 +763,63 @@ class JSBSimBackedAdapter(BaseSimulator):
                 control["rudder"] = 0.03 * float(np.sin(2 * np.pi * 0.03 * t))
             self.step(control)
             telem = self._read_telemetry()
-            records.append([telem[ch] for ch in channels])
-            times.append(telem["timestamp_sim"])
+            records.append(self._packet_to_channel_values(telem, channels))
+            times.append(telem.timestamp_sim)
 
         data = np.asarray(records, dtype=np.float64)
         return data, list(channels), np.asarray(times, dtype=np.float64)
+
+    def _packet_to_channel_values(
+        self, telem: SkybridgeTelemetryPacket, channels: list[str]
+    ) -> list[float]:
+        """Extract flat channel values from a SkybridgeTelemetryPacket."""
+        KT_PER_MPS = 1.94384
+        FT_PER_M = 1.0 / 0.3048
+        DEG_PER_RAD = 180.0 / np.pi
+
+        values: list[float] = []
+        for ch in channels:
+            if ch == "airspeed_kt":
+                values.append(telem.airspeed.true_airspeed_mps * KT_PER_MPS)
+            elif ch == "altitude_ft":
+                values.append(telem.position.altitude_msl_m * FT_PER_M)
+            elif ch == "pitch_deg":
+                values.append(telem.attitude.theta_rad * DEG_PER_RAD)
+            elif ch == "roll_deg":
+                values.append(telem.attitude.phi_rad * DEG_PER_RAD)
+            elif ch == "yaw_rate_dps":
+                values.append(telem.angular_rates.r_rad_s * DEG_PER_RAD)
+            elif ch == "engine_rpm":
+                values.append(
+                    telem.propulsion_rpm[0] if telem.propulsion_rpm else 2200.0
+                )
+            elif ch == "engine_rpm_1":
+                values.append(
+                    telem.propulsion_rpm[0]
+                    if len(telem.propulsion_rpm) > 0
+                    else 2200.0
+                )
+            elif ch == "engine_rpm_2":
+                values.append(
+                    telem.propulsion_rpm[1]
+                    if len(telem.propulsion_rpm) > 1
+                    else 2200.0
+                )
+            elif ch in ("throttle", "throttle_1", "throttle_2"):
+                values.append(telem.control_actuals.get("throttle", 0.5))
+            elif ch in ("fuel_flow", "fuel_flow_1", "fuel_flow_2"):
+                values.append(0.02)
+            elif ch in ("oil_pressure", "oil_pressure_1", "oil_pressure_2"):
+                values.append(50.0)
+            elif ch in ("oil_temp", "oil_temp_1", "oil_temp_2"):
+                values.append(180.0)
+            elif ch in ("egt", "egt_1", "egt_2"):
+                values.append(700.0)
+            elif ch == "vibration_proxy":
+                values.append(
+                    abs(telem.angular_rates.r_rad_s) * 0.01
+                    + abs(telem.attitude.phi_rad) * 0.002
+                )
+            else:
+                values.append(0.0)
+        return values

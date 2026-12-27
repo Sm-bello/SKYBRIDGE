@@ -138,8 +138,8 @@ Every experiment must compare the proposed architecture against these baselines,
 | Reference | Type | Relevance to SKYBRIDGE | Gap SKYBRIDGE Addresses |
 |-----------|------|----------------------|------------------------|
 | **RflyMAD** | Multirotor fault dataset (SIL/HIL/real) | Multirotor fault taxonomy; hardware-in-loop validation | Fixed-wing general aviation, not multirotor |
-| **ALFA** | Fixed-wing UAV fault dataset | Real flight fault data; closest to SKYBRIDGE target | Simulation-centric; no cross-platform transfer study |
-| **NGAFID** | Real Cessna 172 flight data | General-aviation real-flight anchor | No fault labels; used for healthy-flight validation only |
+| **ALFA** | Fixed-wing UAV fault dataset | Real flight fault data from an actual fixed-wing UAV; closest to SKYBRIDGE target | No public cross-platform transfer study |
+| **NGAFID** | Real Cessna 172 flight data | General-aviation real-flight anchor | Flights annotated before/after maintenance (not fault-labeled); used for healthy-flight validation only |
 | **General-aviation digital twins** | Industry practice | Per-airframe digital twin deployment | SKYBRIDGE tests zero-shot cross-airframe transfer |
 
 **Distinction:** SKYBRIDGE is simulation-first with real-flight validation (L3). It does not claim hardware validation without measured execution performance (PHI Lab Rule 4).

@@ -3,10 +3,12 @@ SKYBRIDGE Baseline Models for Cross-Platform Transfer Evaluation.
 
 Implements the baselines specified in PROTOCOL.md Section 6:
 - Residual Threshold (physics-only)
-- Random Forest
-- 1D-CNN
-- CNN-LSTM
-- CORAL (domain alignment)
+- Logistic Regression (NumPy-only, no extra dependency)
+- Random Forest (requires scikit-learn)
+- 1D-CNN (requires PyTorch)
+
+Planned but not yet implemented in this release: CNN-LSTM and CORAL (domain
+alignment). See PROTOCOL.md Section 6 for the full baseline list.
 
 All baselines share the same feature extractor (physics residual features)
 and the same data splits, so differences reflect model capacity, not data.
@@ -252,7 +254,7 @@ class CNN1DBaseline:
                     nn.Conv1d(n_in, 32, kernel_size=3, padding=1),
                     nn.ReLU(),
                     nn.Conv1d(32, 64, kernel_size=3, padding=1),
-                    nn.Re(),
+                    nn.ReLU(),
                     nn.AdaptiveAvgPool1d(1),
                     nn.Flatten(),
                     nn.Linear(64, 1),
