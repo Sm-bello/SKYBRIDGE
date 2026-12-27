@@ -1,0 +1,19 @@
+# SKYBRIDGE lockfile — pinned for reproducible numerics
+# Generated from the working environment (anaconda "aerospace") on 2026-12-27.
+# Runtime dependencies (pinned to verified versions):
+numpy==2.3.5
+scipy==1.16.3
+pandas==2.3.3
+pyarrow==22.0.0
+pydantic==2.12.5
+
+# Build backend:
+hatchling
+
+# Development tooling (install latest compatible in CI):
+pytest>=8.0.0
+pytest-cov>=4.1.0
+ruff
+
+# To install exactly:
+#   pip install -r requirements.lock

@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "SKYBRIDGE: Cross-Platform UAV and Aircraft Simulation-to-Reality Verification Environment"
+message: "If you use this software, please cite it as shown below."
+authors:
+  - given-names: "Mohammed Bello"
+    family-names: "Sani"
+    affiliation: "SKYBRIDGE"
+    orcid: ""
+version: 0.1.0
+date-released: 2026-12-27
+url: "https://github.com/Sm-bello/SKYBRIDGE"
+repository-code: "https://github.com/Sm-bello/SKYBRIDGE"
+keywords:
+  - simulation-to-real
+  - domain-shift
+  - prognostics-and-health-management
+  - runtime-assurance
+  - flight-verification
+  - provenance
+license: MIT
+abstract: >
+  SKYBRIDGE is an open-source verification testbed that unifies heterogeneous
+  simulation assets (fixed-wing, multirotor UAV, component-level hydromechanical
+  assemblies) under a single time-synchronized experimental harness. It provides
+  domain-shift evaluation (Wasserstein, MMD), multi-physics PHM benchmarks,
+  simplex runtime assurance, control barrier functions, and W3C PROV-O
+  cryptographic provenance with SHA-256 trajectory hashing.
