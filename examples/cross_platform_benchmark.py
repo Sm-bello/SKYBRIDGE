@@ -11,6 +11,7 @@ Demonstrates:
 
 import os
 import json
+import skybridge 
 from skybridge.simulators.jsbsim_adapter import JSBSimAdapter
 from skybridge.simulators.multirotor_adapter import MultirotorAdapter
 from skybridge.simulators.component_adapter import OleoStrutAdapter
