@@ -1,8 +1,10 @@
 """
 SKYBRIDGE Fixed-Wing Aircraft Simulator Adapter.
 Implements 6-DoF flight dynamics for Cessna 172P, Piper PA-28, Cessna 180, and Aerosonde.
-Supports native JSBSim bindings when available with a verified 4th-order Runge-Kutta
-aerodynamic physics engine fallback.
+Supports native JSBSim bindings when available (with the verified trim fix:
+propulsion/set-running=-1 before do_trim(1), control deltas applied on top of
+the trim solution) with a verified 4th-order Runge-Kutta aerodynamic physics
+engine fallback.
 """
 
 from __future__ import annotations
@@ -11,6 +13,14 @@ import math
 from typing import Any
 
 import numpy as np
+
+try:
+    import jsbsim
+
+    _JSBSIM_AVAILABLE = True
+except Exception:  # noqa: BLE001 — intentional fallback when jsbsim is absent
+    jsbsim = None  # type: ignore[assignment]
+    _JSBSIM_AVAILABLE = False
 
 from skybridge.core.telemetry import (
     AirspeedState,
@@ -22,6 +32,46 @@ from skybridge.core.telemetry import (
     Vector3D,
 )
 from skybridge.simulators.base import BaseSimulator
+
+# Telemetry channel schema — matches PHI-SPIKE verified physics workspaces
+# (c172x / c182 / pa28 / c310) so residual computations are channel-aligned.
+TELEMETRY_CHANNELS = [
+    "airspeed_kt",
+    "altitude_ft",
+    "pitch_deg",
+    "roll_deg",
+    "yaw_rate_dps",
+    "engine_rpm",
+    "throttle",
+    "fuel_flow",
+    "oil_pressure",
+    "oil_temp",
+    "egt",
+    "vibration_proxy",
+]
+
+TELEMETRY_CHANNELS_TWIN = [
+    "airspeed_kt",
+    "altitude_ft",
+    "pitch_deg",
+    "roll_deg",
+    "yaw_rate_dps",
+    "engine_rpm_1",
+    "engine_rpm_2",
+    "throttle_1",
+    "throttle_2",
+    "fuel_flow_1",
+    "fuel_flow_2",
+    "oil_pressure_1",
+    "oil_pressure_2",
+    "oil_temp_1",
+    "oil_temp_2",
+    "egt_1",
+    "egt_2",
+    "vibration_proxy",
+]
+
+TWIN_ENGINE_AIRCRAFT = {"c310", "Baron58", "baron58"}
 
 # Known aerodynamic parameters for target fleet
 AIRCRAFT_CONFIGS = {
@@ -383,3 +433,334 @@ class JSBSimAdapter(BaseSimulator):
             health_states=dict(self.health_states),
             active_fault_metadata=dict(self.faults),
         )
+
+
+class JSBSimBackedAdapter(BaseSimulator):
+    """
+    JSBSim-native fixed-wing aircraft adapter.
+
+    Wraps JSBSim's FGFDMExec with the verified trim fix from the PHI-SPIKE
+    workspaces (c172x / c182 / pa28 / c310):
+
+      1. ``propulsion/set-running = -1`` starts ALL engines before trim —
+         the unindexed ``propulsion/engine/set-running`` silently accepts the
+         write but reads back 0.0, so do_trim could never balance thrust
+         that doesn't exist (root cause of every trim failure).
+      2. ``do_trim(1)`` (JSBSim's analytic tFull trim solver) runs at the
+         initial conditions before any telemetry is generated, putting the
+         aircraft in force/moment equilibrium.
+      3. ``step()`` applies control DELTAS on top of the captured trim
+         solution, not absolute positions — overwriting the trim was the
+         second bug that made trimming pointless.
+
+    Verified stable (60 s level/climb/descent/turn) on c172x, c310, c182,
+    pa28, f16, MD11 in the PHI-SPIKE workspaces.
+
+    Falls back to raising ``RuntimeError`` if jsbsim is not installed or the
+    requested aircraft model is not available.
+    """
+
+    def __init__(
+        self,
+        aircraft_model: str = "c172x",
+        dt: float = 0.02,
+        initial_altitude_ft: float = 3000.0,
+        initial_airspeed_kt: float = 110.0,
+        throttle_cmd: float = 0.75,
+        duration_s: float = 120.0,
+        seed: int = 42,
+    ):
+        if not _JSBSIM_AVAILABLE:
+            raise RuntimeError(
+                "jsbsim is not installed. Install it (pip install jsbsim) or "
+                "use JSBSimAdapter (RK4 fallback) instead."
+            )
+        model_key = aircraft_model.lower()
+        self.is_twin = model_key in TWIN_ENGINE_AIRCRAFT
+        super().__init__(asset_id=model_key, dt=dt)
+
+        self.cfg = {
+            "aircraft": aircraft_model,
+            "dt": dt,
+            "duration_s": duration_s,
+            "seed": seed,
+            "initial_altitude_ft": initial_altitude_ft,
+            "initial_airspeed_kt": initial_airspeed_kt,
+            "throttle_cmd": throttle_cmd,
+        }
+        self.fdm: Any = None
+        self._rng = np.random.default_rng(seed)
+        self._trim_thr: float | list[float] = throttle_cmd
+        self._trim_elev = 0.0
+        self._trim_ail = 0.0
+        self._trim_rud = 0.0
+        self._trimmed_ok = False
+        self._init_fdm()
+
+    def _init_fdm(self) -> None:
+        self.fdm = jsbsim.FGFDMExec(None)  # type: ignore[attr-defined]
+        requested = self.cfg["aircraft"]
+        ok = self.fdm.load_model(requested)
+        if not ok:
+            raise RuntimeError(
+                f"JSBSim failed to load aircraft model '{requested}'. "
+                f"Check that the model exists in the JSBSim aircraft directory."
+            )
+
+        self.fdm.set_dt(self.cfg["dt"])
+
+        # Initial conditions (JSBSim standard property names)
+        self.fdm["ic/h-sl-ft"] = self.cfg["initial_altitude_ft"]
+        self.fdm["ic/vc-kts"] = self.cfg["initial_airspeed_kt"]
+        self.fdm["ic/gamma-deg"] = 0.0
+        self.fdm.run_ic()
+
+        # Start ALL engines before trim. The unindexed propulsion/engine/
+        # set-running silently accepts the write and reads back 0.0, so
+        # do_trim can never balance thrust that doesn't exist. The correct
+        # property is propulsion/set-running = -1 (all engines).
+        try:
+            self.fdm["propulsion/set-running"] = -1
+        except Exception:  # noqa: S110, BLE001 — non-fatal if property absent
+            pass
+
+        # Trim at this IC before any telemetry is generated.
+        try:
+            self.fdm.do_trim(1)
+            self._trimmed_ok = True
+        except Exception:  # noqa: BLE001 — non-fatal, falls back to untrimmed
+            self._trimmed_ok = False
+
+        # Capture the trim solution's control positions. step() applies
+        # further control input RELATIVE to these, not overwriting them.
+        if self.is_twin:
+            self._trim_thr = [
+                float(self.fdm[f"fcs/throttle-cmd-norm[{i}]"] or self.cfg["throttle_cmd"])
+                for i in (0, 1)
+            ]
+        else:
+            self._trim_thr = float(
+                self.fdm["fcs/throttle-cmd-norm"] or self.cfg["throttle_cmd"]
+            )
+        self._trim_elev = float(self.fdm["fcs/elevator-cmd-norm"] or 0.0)
+        self._trim_ail = float(self.fdm["fcs/aileron-cmd-norm"] or 0.0)
+        self._trim_rud = float(self.fdm["fcs/rudder-cmd-norm"] or 0.0)
+
+    def reset(self, seed: int | None = None) -> SkybridgeTelemetryPacket:
+        if seed is not None:
+            self._rng = np.random.default_rng(seed)
+        self._init_fdm()
+        return self._read_telemetry()
+
+    def _get(self, path: str, default: float = 0.0) -> float:
+        try:
+            v = self.fdm[path]  # type: ignore[attr-defined]
+            return float(v) if v is not None else default
+        except Exception:  # noqa: BLE001 — tolerant read, return default
+            return default
+
+    def _read_telemetry(self) -> SkybridgeTelemetryPacket:
+        fdm = self.fdm
+        assert fdm is not None
+
+        airspeed = float(fdm["velocities/vc-kts"] or 0.0)
+        alt = float(fdm["position/h-sl-ft"] or 0.0)
+        pitch = float(fdm["attitude/pitch-rad"] or 0.0) * 180.0 / np.pi
+        roll = float(fdm["attitude/roll-rad"] or 0.0) * 180.0 / np.pi
+        yaw_rate = float(fdm["velocities/r-rad_sec"] or 0.0) * 180.0 / np.pi
+        vib = abs(yaw_rate) * 0.01 + abs(roll) * 0.002 + float(self._rng.normal(0, 0.05))
+
+        base = {
+            "timestamp_sim": float(fdm.get_sim_time()),
+            "airspeed_kt": airspeed,
+            "altitude_ft": alt,
+            "pitch_deg": pitch,
+            "roll_deg": roll,
+            "yaw_rate_dps": yaw_rate,
+            "vibration_proxy": float(vib),
+        }
+
+        if self.is_twin:
+            for n in (1, 2):
+                i = n - 1
+                base[f"engine_rpm_{n}"] = self._get(
+                    f"propulsion/engine[{i}]/engine-rpm", 2200.0
+                )
+                base[f"throttle_{n}"] = self._get(
+                    f"fcs/throttle-cmd-norm[{i}]", self.cfg["throttle_cmd"]
+                )
+                base[f"fuel_flow_{n}"] = self._get(
+                    f"propulsion/engine[{i}]/fuel-flow-rate-pps", 0.02
+                )
+                base[f"oil_pressure_{n}"] = self._get(
+                    f"propulsion/engine[{i}]/oil-pressure-psi", 50.0
+                )
+                base[f"oil_temp_{n}"] = self._get(
+                    f"propulsion/engine[{i}]/oil-temp-degF", 180.0
+                )
+                base[f"egt_{n}"] = self._get(
+                    f"propulsion/engine[{i}]/egt-degF", 700.0
+                )
+        else:
+            base["engine_rpm"] = self._get("propulsion/engine/engine-rpm", 2200.0)
+            base["throttle"] = self._get(
+                "fcs/throttle-cmd-norm", self.cfg["throttle_cmd"]
+            )
+            base["fuel_flow"] = self._get(
+                "propulsion/engine/fuel-flow-rate-pps", 0.02
+            )
+            base["oil_pressure"] = self._get(
+                "propulsion/engine/oil-pressure-psi", 50.0
+            )
+            base["oil_temp"] = self._get(
+                "propulsion/engine/oil-temp-degF", 180.0
+            )
+            base["egt"] = self._get("propulsion/engine/egt-degF", 700.0)
+
+        # Map channel dict into SkybridgeTelemetryPacket fields
+        v_a = airspeed * 0.514444  # kt -> m/s
+        rho = 1.225 * math.exp(-alt / 3280.84 / 9042.0 * 1.0)  # rough ISA
+        q_bar = 0.5 * rho * (v_a ** 2)
+
+        return SkybridgeTelemetryPacket(
+            timestamp_sim=round(base["timestamp_sim"], 4),
+            experiment_id=self.experiment_id,
+            asset_id=self.asset_id,
+            sequence_number=self.sequence_number,
+            position=PositionState(
+                latitude_deg=37.6188,
+                longitude_deg=-122.375,
+                altitude_msl_m=alt * 0.3048,
+                altitude_agl_m=max(0.0, alt * 0.3048),
+            ),
+            velocity_ned=Vector3D(x=v_a, y=0.0, z=0.0),
+            velocity_body=Vector3D(x=v_a, y=0.0, z=0.0),
+            airspeed=AirspeedState(
+                true_airspeed_mps=v_a,
+                indicated_airspeed_mps=v_a,
+                mach=v_a / 340.0,
+                dynamic_pressure_pa=q_bar,
+            ),
+            attitude=AttitudeAngles(
+                phi_rad=math.radians(roll),
+                theta_rad=math.radians(pitch),
+                psi_rad=0.0,
+            ),
+            angular_rates=AngularRates(
+                p_rad_s=0.0, q_rad_s=0.0, r_rad_s=math.radians(yaw_rate)
+            ),
+            accelerations_body=Vector3D(x=0.0, y=0.0, z=-9.80665),
+            alpha_rad=0.0,
+            beta_rad=0.0,
+            load_factor_g=1.0,
+            control_commands={
+                "elevator": self._trim_elev,
+                "aileron": self._trim_ail,
+                "rudder": self._trim_rud,
+                "throttle": (
+                    self._trim_thr[0] if isinstance(self._trim_thr, list)
+                    else self._trim_thr
+                ),
+            },
+            control_actuals={
+                "elevator": self._trim_elev,
+                "aileron": self._trim_ail,
+                "rudder": self._trim_rud,
+                "throttle": (
+                    self._trim_thr[0] if isinstance(self._trim_thr, list)
+                    else self._trim_thr
+                ),
+            },
+            throttles=[
+                float(t) for t in (
+                    self._trim_thr if isinstance(self._trim_thr, list)
+                    else [self._trim_thr]
+                )
+            ],
+            propulsion_rpm=[
+                base.get("engine_rpm_1", base.get("engine_rpm", 2200.0)),
+                base.get("engine_rpm_2", 2200.0),
+            ],
+            health_states={},
+            active_fault_metadata={},
+        )
+
+    def step(self, control: dict[str, float] | None = None) -> SkybridgeTelemetryPacket:
+        """
+        Apply control DELTAS on top of the trim solution captured in
+        _init_fdm(), then advance JSBSim by one step.
+        """
+        fdm = self.fdm
+        assert fdm is not None
+
+        throttle_delta = float((control or {}).get("throttle", 0.0))
+        elevator_delta = float((control or {}).get("elevator", 0.0))
+        aileron_delta = float((control or {}).get("aileron", 0.0))
+        rudder_delta = float((control or {}).get("rudder", 0.0))
+
+        if self.is_twin:
+            for i in (0, 1):
+                try:
+                    trim_i = self._trim_thr[i]
+                    fdm[f"fcs/throttle-cmd-norm[{i}]"] = float(
+                        np.clip(trim_i + throttle_delta, 0.0, 1.0)
+                    )
+                except Exception:  # noqa: S110, BLE001 — non-fatal per-engine write
+                    pass
+        else:
+            fdm["fcs/throttle-cmd-norm"] = float(
+                np.clip(self._trim_thr + throttle_delta, 0.0, 1.0)
+            )
+        fdm["fcs/elevator-cmd-norm"] = float(
+            np.clip(self._trim_elev + elevator_delta, -1.0, 1.0)
+        )
+        fdm["fcs/aileron-cmd-norm"] = float(
+            np.clip(self._trim_ail + aileron_delta, -1.0, 1.0)
+        )
+        fdm["fcs/rudder-cmd-norm"] = float(
+            np.clip(self._trim_rud + rudder_delta, -1.0, 1.0)
+        )
+
+        fdm.run()  # type: ignore[attr-defined]
+        self.sequence_number += 1
+        return self._read_telemetry()
+
+    def inject_fault(self, component: str, fault_type: str, magnitude: float) -> None:
+        """Fault injection on the JSBSim-backed adapter is a no-op placeholder;
+        use the PHI-SPIKE FaultInjector on generated telemetry arrays instead."""
+
+    def generate_trajectory(
+        self,
+        duration_s: float | None = None,
+        seed: int | None = None,
+        mild_maneuvers: bool = True,
+    ) -> tuple[np.ndarray, list[str], np.ndarray]:
+        """
+        Generate a telemetry trajectory as a (T, C) numpy array.
+
+        Returns:
+            data: (T, C) array of telemetry
+            channel_names: list of C channel names
+            times: (T,) simulation time in seconds
+        """
+        duration = duration_s or self.cfg["duration_s"]
+        self.reset(seed=seed)
+        n_steps = int(duration / self.cfg["dt"])
+        channels = TELEMETRY_CHANNELS_TWIN if self.is_twin else TELEMETRY_CHANNELS
+        records = []
+        times = []
+
+        for i in range(n_steps):
+            t = i * self.cfg["dt"]
+            control = {}
+            if mild_maneuvers:
+                control["elevator"] = 0.05 * float(np.sin(2 * np.pi * 0.05 * t))
+                control["aileron"] = 0.08 * float(np.sin(2 * np.pi * 0.07 * t + 0.5))
+                control["rudder"] = 0.03 * float(np.sin(2 * np.pi * 0.03 * t))
+            self.step(control)
+            telem = self._read_telemetry()
+            records.append([telem[ch] for ch in channels])
+            times.append(telem["timestamp_sim"])
+
+        data = np.asarray(records, dtype=np.float64)
+        return data, list(channels), np.asarray(times, dtype=np.float64)

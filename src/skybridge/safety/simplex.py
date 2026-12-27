@@ -1,7 +1,7 @@
 """
-SKYBRIDGE ASTM F3269-17 Simplex Runtime Assurance (RTA) Architecture.
+SKYBRIDGE Simplex Runtime Assurance (RTA) Architecture.
 Arbitrates between untrusted experimental learning-enabled components (LEC)
-and verified certified baseline safety controllers.
+and a verified baseline safety controller.
 """
 
 from __future__ import annotations
@@ -34,9 +34,10 @@ class InterventionEvent:
 
 class SimplexArbiter:
     """
-    ASTM F3269-17 Compliant Simplex Runtime Assurance Arbiter.
-    Evaluates proposed control commands from the experimental LEC against safety certificates.
-    If safety boundaries are breached, control is instantly transferred to the certified baseline.
+    Simplex Runtime Assurance Arbiter.
+    Evaluates proposed control commands from the experimental LEC against safety
+    certificates. If safety boundaries are breached, control is instantly
+    transferred to the baseline controller.
     """
     def __init__(
         self,
@@ -51,12 +52,12 @@ class SimplexArbiter:
         self.state = SimplexState.LEC_ACTIVE
         self.intervention_history: list[InterventionEvent] = []
 
-        # Default certified baseline controller (wings-level pitch-trim stabilizer)
+        # Default baseline controller (wings-level pitch-trim stabilizer)
         self.baseline_controller = baseline_controller or self._default_baseline_controller
 
     @staticmethod
     def _default_baseline_controller(packet: SkybridgeTelemetryPacket) -> dict[str, float]:
-        """Certified robust baseline controller: level wings, trim pitch, hold cruise throttle."""
+        """Baseline controller: level wings, trim pitch, hold cruise throttle."""
         phi = packet.attitude.phi_rad
         theta = packet.attitude.theta_rad
         p = packet.angular_rates.p_rad_s

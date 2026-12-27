@@ -3,8 +3,10 @@
 [![CI](https://github.com/Sm-bello/SKYBRIDGE/actions/workflows/ci.yml/badge.svg)](https://github.com/Sm-bello/SKYBRIDGE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Architecture informed by ASTM F3269-21](https://img.shields.io/badge/Safety-ASTM%20F3269-21-lightgray.svg)](https://www.astm.org/)
+[![Architecture informed by ASTM F3269-21](https://img.shields.io/badge/Safety-Architecture%20Informed-lightgray.svg)](https://www.astm.org/)
 [![Provenance: W3C PROV--O](https://img.shields.io/badge/Provenance-W3C%20PROV--O-orange.svg)](https://www.w3.org/TR/prov-o/)
+
+**Author:** Mohammed Bello Sani — Founder & CEO, PHI Lab, Nigeria — https://smbello.vercel.app
 
 **SKYBRIDGE** is a verification testbed that unifies heterogeneous simulation assets—ranging from general aviation fixed-wing aircraft to multirotor UAVs and component-level hydromechanical assemblies—under a single, time-synchronized experimental harness.
 
@@ -142,7 +144,7 @@ SKYBRIDGE/
 │   ├── environment/           # ISA non-standard atmosphere, Dryden turbulence, 1-cosine gusts
 │   ├── sensors/               # Sensor uncertainty engine (noise, bias drift, latency, dropout)
 │   ├── faults/                # Controlled degradation and scheduled fault injector
-│   ├── safety/                # ASTM F3269-17 Simplex Arbiter, Envelope Monitor, Barrier Functions
+│   ├── safety/                # Simplex Runtime Assurance Arbiter, Envelope Monitor, Barrier Functions
 │   ├── evaluation/            # Domain-shift engine (Wasserstein, MMD), PHM benchmarking
 │   ├── provenance/            # W3C PROV-O JSON-LD exporter, SHA-256 cryptographic ledger
 │   └── experiments/           # Automated campaign runner, Parquet blackbox replay engine

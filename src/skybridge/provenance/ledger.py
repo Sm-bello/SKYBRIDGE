@@ -9,6 +9,7 @@ Ensures 100% reproducible aerospace simulation campaigns conforming to W3C PROV-
 from __future__ import annotations
 
 import hashlib
+import subprocess
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -59,12 +60,27 @@ class ProvenanceLedger:
     def set_faults(self, faults: list[dict[str, Any]]) -> None:
         self.fault_summaries = list(faults)
 
+    def _resolve_git_commit(self, git_commit: str) -> str:
+        """Resolve the actual git commit SHA. Falls back to the passed value
+        (e.g. "HEAD") if git is unavailable or not a repository."""
+        if git_commit and git_commit != "HEAD":
+            return git_commit
+        try:
+            result = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                capture_output=True, text=True, check=True, timeout=5,
+            )
+            return result.stdout.strip() or "HEAD"
+        except Exception:  # noqa: BLE001 — non-fatal, fall back to "HEAD"
+            return "HEAD"
+
     def generate_record(self, git_commit: str = "HEAD") -> ProvenanceRecord:
         """Finalize and seal the provenance record."""
+        resolved_commit = self._resolve_git_commit(git_commit)
         return ProvenanceRecord(
             experiment_id=self.experiment_id,
             asset_id=self.asset_id,
-            git_commit_hash=git_commit,
+            git_commit_hash=resolved_commit,
             random_seed=self.seed,
             environment_params=self.env_params,
             fault_schedule_summary=self.fault_summaries,

@@ -149,9 +149,10 @@ class DomainShiftEvaluator:
             rmse_s = float(np.sqrt(np.mean((src_feats[:min_len_s, 6:8] - desired_trajectory[:min_len_s, 0:2]) ** 2)))
             rmse_t = float(np.sqrt(np.mean((tgt_feats[:min_len_t, 6:8] - desired_trajectory[:min_len_t, 0:2]) ** 2)))
         else:
-            # Baseline attitude stability variance
-            rmse_s = float(np.std(src_feats[:, 6:8]))
-            rmse_t = float(np.std(tgt_feats[:, 6:8]))
+            # Baseline attitude stability RMS (root-mean-square deviation from
+            # zero attitude, not RMSE against a reference trajectory).
+            rmse_s = float(np.sqrt(np.mean(src_feats[:, 6:8] ** 2)))
+            rmse_t = float(np.sqrt(np.mean(tgt_feats[:, 6:8] ** 2)))
 
         gen_gap = rmse_t - rmse_s
         # Transferability score: 1.0 if target performs as well as source; approaches 0.0 as gap explodes
