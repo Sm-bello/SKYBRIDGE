@@ -1,12 +1,13 @@
 import math
+
 from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    AttitudeAngles,
     AirspeedState,
+    AttitudeAngles,
+    SkybridgeTelemetryPacket,
 )
+from skybridge.safety.barrier import ControlBarrierFilter
 from skybridge.safety.envelope import FlightEnvelopeMonitor
 from skybridge.safety.simplex import SimplexArbiter, SimplexState
-from skybridge.safety.barrier import ControlBarrierFilter
 
 
 def test_flight_envelope_monitor():
@@ -20,7 +21,7 @@ def test_flight_envelope_monitor():
         airspeed=AirspeedState(indicated_airspeed_mps=50.0),
         attitude=AttitudeAngles(phi_rad=0.1, theta_rad=0.05)
     )
-    is_violation, margin, diag = monitor.check(safe_pkt)
+    is_violation, margin, _diag = monitor.check(safe_pkt)
     assert not is_violation
     assert margin > 0.5
 
@@ -32,7 +33,7 @@ def test_flight_envelope_monitor():
         airspeed=AirspeedState(indicated_airspeed_mps=40.0),
         attitude=AttitudeAngles(phi_rad=0.0, theta_rad=0.2)
     )
-    is_violation, margin, diag = monitor.check(stall_pkt)
+    is_violation, margin, _diag = monitor.check(stall_pkt)
     assert is_violation
     assert margin == 0.0
 
@@ -48,7 +49,7 @@ def test_simplex_arbiter():
         attitude=AttitudeAngles(phi_rad=0.0, theta_rad=0.04)
     )
     lec_cmd = {"elevator": -0.1, "aileron": 0.0, "throttle": 0.6}
-    chosen, state, info = arbiter.arbitrate(safe_pkt, lec_cmd)
+    chosen, state, _info = arbiter.arbitrate(safe_pkt, lec_cmd)
     assert state == SimplexState.LEC_ACTIVE
     assert chosen["elevator"] == -0.1
 
@@ -60,7 +61,7 @@ def test_simplex_arbiter():
         airspeed=AirspeedState(indicated_airspeed_mps=83.0), # Near V_NE = 84
         attitude=AttitudeAngles(phi_rad=0.0, theta_rad=-0.3)
     )
-    chosen_safe, state_safe, info_safe = arbiter.arbitrate(dangerous_pkt, lec_cmd)
+    _chosen_safe, state_safe, info_safe = arbiter.arbitrate(dangerous_pkt, lec_cmd)
     assert state_safe == SimplexState.BASELINE_INTERVENTION
     assert info_safe["intervention_active"] is True
 

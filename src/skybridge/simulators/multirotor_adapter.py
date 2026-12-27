@@ -7,22 +7,23 @@ Implements 6-DoF multirotor aerodynamics with electric powertrain modeling:
 """
 
 from __future__ import annotations
+
 import math
 from typing import Any
 
 import numpy as np
 
-from skybridge.simulators.base import BaseSimulator
 from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    PositionState,
-    Vector3D,
-    AttitudeAngles,
-    AngularRates,
     AirspeedState,
+    AngularRates,
+    AttitudeAngles,
     BatteryState,
     HealthIndicator,
+    PositionState,
+    SkybridgeTelemetryPacket,
+    Vector3D,
 )
+from skybridge.simulators.base import BaseSimulator
 
 
 class MultirotorAdapter(BaseSimulator):
@@ -178,7 +179,7 @@ class MultirotorAdapter(BaseSimulator):
         tau_z = torques[0] - torques[1] + torques[2] - torques[3]
 
         # Rigid Body EOM Integration
-        u, v, w, p, q, r, phi, theta, psi, x, y, z = self.state
+        u, v, w, p, q, r, phi, theta, psi, _x, _y, _z = self.state
         m = self.mass_kg
         g = 9.80665
 
@@ -227,7 +228,7 @@ class MultirotorAdapter(BaseSimulator):
         return self._package_state(m_cmds, omega, total_thrust, i_batt, v_terminal, r_int)
 
     def _package_state(self, m_cmds: list[float], omega: list[float], total_thrust: float, i_batt: float, v_terminal: float, r_int: float) -> SkybridgeTelemetryPacket:
-        u, v, w, p, q, r, phi, theta, psi, x, y, z = self.state
+        u, v, w, p, q, r, phi, theta, psi, _x, _y, _z = self.state
         m = self.mass_kg
         g = 9.80665
         f_x = -m * g * math.sin(theta)

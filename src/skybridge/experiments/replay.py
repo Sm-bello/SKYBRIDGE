@@ -4,17 +4,18 @@ Provides deterministic time-series playback and state reconstruction from Parque
 """
 
 from __future__ import annotations
-from typing import Generator
+
+from collections.abc import Generator
 
 import pandas as pd
 
 from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    PositionState,
-    Vector3D,
-    AttitudeAngles,
-    AngularRates,
     AirspeedState,
+    AngularRates,
+    AttitudeAngles,
+    PositionState,
+    SkybridgeTelemetryPacket,
+    Vector3D,
 )
 
 

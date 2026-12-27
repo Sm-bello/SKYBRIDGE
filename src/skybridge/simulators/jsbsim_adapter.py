@@ -6,21 +6,22 @@ aerodynamic physics engine fallback.
 """
 
 from __future__ import annotations
+
 import math
 from typing import Any
 
 import numpy as np
 
-from skybridge.simulators.base import BaseSimulator
 from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    PositionState,
-    Vector3D,
-    AttitudeAngles,
-    AngularRates,
     AirspeedState,
+    AngularRates,
+    AttitudeAngles,
     HealthIndicator,
+    PositionState,
+    SkybridgeTelemetryPacket,
+    Vector3D,
 )
+from skybridge.simulators.base import BaseSimulator
 
 # Known aerodynamic parameters for target fleet
 AIRCRAFT_CONFIGS = {
@@ -122,7 +123,7 @@ class JSBSimAdapter(BaseSimulator):
         self.state = np.zeros(12, dtype=np.float64)
         self.reset()
 
-    def reset(self, initial_state: Optional[Dict[str, Any]] = None) -> SkybridgeTelemetryPacket:
+    def reset(self, initial_state: dict[str, Any] | None = None) -> SkybridgeTelemetryPacket:
         self.sim_time = 0.0
         self.sequence_number = 0
         self.faults.clear()
@@ -200,7 +201,7 @@ class JSBSimAdapter(BaseSimulator):
 
     def _derivatives(self, state: np.ndarray, controls: dict[str, float]) -> np.ndarray:
         """Compute state derivative d(state)/dt for 6-DoF flight dynamics."""
-        u, v, w, p, q, r, phi, theta, psi, x, y, z = state
+        u, v, w, p, q, r, phi, theta, psi, _x, _y, z = state
         
         # True airspeed and aerodynamic angles
         v_a_sq = u*u + v*v + w*w
@@ -317,7 +318,7 @@ class JSBSimAdapter(BaseSimulator):
             x_dot, y_dot, z_dot
         ], dtype=np.float64)
 
-    def step(self, control_inputs: Dict[str, float]) -> SkybridgeTelemetryPacket:
+    def step(self, control_inputs: dict[str, float]) -> SkybridgeTelemetryPacket:
         """Runge-Kutta 4th order numerical integration step."""
         actual_controls = self._apply_actuator_faults(control_inputs)
 
@@ -340,7 +341,7 @@ class JSBSimAdapter(BaseSimulator):
         return self.get_state(actual_controls)
 
     def get_state(self, actual_controls: dict[str, float] | None = None) -> SkybridgeTelemetryPacket:
-        u, v, w, p, q, r, phi, theta, psi, x, y, z = self.state
+        u, v, w, p, q, r, phi, theta, psi, _x, _y, z = self.state
         v_a = math.sqrt(max(0.01, u*u + v*v + w*w))
         alpha = math.atan2(w, max(0.1, u))
         beta = math.asin(np.clip(v / v_a, -1.0, 1.0))

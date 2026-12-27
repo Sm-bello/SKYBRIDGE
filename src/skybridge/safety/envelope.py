@@ -4,6 +4,7 @@ Real-time monitoring of aerodynamic, structural, airspeed, and attitude safety l
 """
 
 from __future__ import annotations
+
 import math
 from dataclasses import dataclass
 from typing import Any

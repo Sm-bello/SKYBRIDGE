@@ -5,8 +5,9 @@ and high-throughput Apache Parquet persistence.
 """
 
 from __future__ import annotations
+
 import os
-from typing import Callable
+from collections.abc import Callable
 
 import pandas as pd
 import pyarrow as pa
@@ -39,7 +40,7 @@ class TelemetryBus:
         for callback in self._subscribers:
             try:
                 callback(packet)
-            except Exception as e:
+            except Exception:  # noqa: S110, BLE001
                 # Catch subscriber errors to avoid breaking telemetry pipeline
                 pass
 

@@ -4,20 +4,21 @@ Defines immutable, time-synchronized aerospace telemetry packets.
 """
 
 from __future__ import annotations
+
 import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import numpy as np
 
 from skybridge.core.types import (
-    Vector3D,
-    PositionState,
-    AttitudeAngles,
-    AngularRates,
     AirspeedState,
+    AngularRates,
+    AttitudeAngles,
     BatteryState,
     HealthIndicator,
+    PositionState,
+    Vector3D,
 )
 
 
@@ -49,8 +50,8 @@ class SkybridgeTelemetryPacket:
     load_factor_g: float = 1.0                                      # Total normal load factor n_z [g]
 
     # 3. Actuation and Control
-    control_commands: Dict[str, float] = field(default_factory=dict) # e.g. {'elevator': 0.1, ...}
-    control_actuals: Dict[str, float] = field(default_factory=dict)  # True actuator surface deflections
+    control_commands: dict[str, float] = field(default_factory=dict) # e.g. {'elevator': 0.1, ...}
+    control_actuals: dict[str, float] = field(default_factory=dict)  # True actuator surface deflections
     throttles: list[float] = field(default_factory=list)             # Normalized [0, 1]
 
     # 4. Propulsion & Powertrain Telemetry
@@ -100,7 +101,7 @@ class SkybridgeTelemetryPacket:
 
     def to_flat_dict(self) -> dict[str, Any]:
         """Flatten packet into single-level dictionary suitable for tabular Parquet columns."""
-        res: Dict[str, Any] = {
+        res: dict[str, Any] = {
             "timestamp_sim": self.timestamp_sim,
             "timestamp_utc": self.timestamp_utc,
             "experiment_id": self.experiment_id,

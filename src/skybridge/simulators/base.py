@@ -4,6 +4,7 @@ Defines the contract that every simulation asset must satisfy.
 """
 
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -27,7 +28,6 @@ class BaseSimulator(ABC):
     @abstractmethod
     def reset(self, initial_state: dict[str, Any] | None = None) -> SkybridgeTelemetryPacket:
         """Reset the simulator to initial operating conditions."""
-        pass
 
     @abstractmethod
     def step(self, control_inputs: dict[str, float]) -> SkybridgeTelemetryPacket:
@@ -36,12 +36,10 @@ class BaseSimulator(ABC):
         Control inputs typically in range [-1.0, 1.0] (elevator, aileron, rudder)
         and [0.0, 1.0] (throttle).
         """
-        pass
 
     @abstractmethod
     def get_state(self) -> SkybridgeTelemetryPacket:
         """Retrieve current standardized telemetry state."""
-        pass
 
     def set_wind_disturbance(self, wind_ned_mps: tuple[float, float, float]) -> None:
         """Inject ambient wind vector in NED frame [m/s]."""
@@ -50,4 +48,3 @@ class BaseSimulator(ABC):
     @abstractmethod
     def inject_fault(self, component: str, fault_type: str, magnitude: float) -> None:
         """Inject controlled component degradation or actuator fault."""
-        pass

@@ -1,7 +1,8 @@
 import pytest
+
+from skybridge.simulators.component_adapter import OleoStrutAdapter
 from skybridge.simulators.jsbsim_adapter import JSBSimAdapter
 from skybridge.simulators.multirotor_adapter import MultirotorAdapter
-from skybridge.simulators.component_adapter import OleoStrutAdapter
 
 
 def test_fixed_wing_c172p_and_pa28():
@@ -52,7 +53,7 @@ def test_multirotor_dynamics_and_battery():
 
 def test_oleo_strut_landing_gear():
     sim = OleoStrutAdapter(dt=0.002)
-    pkt0 = sim.reset({"sink_rate_mps": -2.0})
+    sim.reset({"sink_rate_mps": -2.0})
     assert sim.stroke_m == 0.0
 
     # Step through touchdown compression

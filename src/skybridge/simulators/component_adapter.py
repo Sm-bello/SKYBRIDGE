@@ -8,17 +8,18 @@ Simulates oleo-pneumatic shock strut dynamics during touchdown impact and taxi:
 """
 
 from __future__ import annotations
+
 import math
 from typing import Any
 
-from skybridge.simulators.base import BaseSimulator
 from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    PositionState,
-    Vector3D,
     AirspeedState,
     HealthIndicator,
+    PositionState,
+    SkybridgeTelemetryPacket,
+    Vector3D,
 )
+from skybridge.simulators.base import BaseSimulator
 
 
 class OleoStrutAdapter(BaseSimulator):
@@ -138,7 +139,6 @@ class OleoStrutAdapter(BaseSimulator):
         self.sequence_number += 1
 
         # Equivalent load factor on fuselage
-        nz = f_total / (self.sprung_mass_kg * g)
 
         return self._package_state(f_total, p_gas, control_inputs)
 

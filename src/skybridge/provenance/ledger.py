@@ -7,6 +7,7 @@ Ensures 100% reproducible aerospace simulation campaigns conforming to W3C PROV-
 """
 
 from __future__ import annotations
+
 import hashlib
 import time
 from dataclasses import dataclass, field
@@ -49,7 +50,7 @@ class ProvenanceLedger:
         self._last_sim_time = packet.timestamp_sim
 
         # Hash canonical state values
-        frame_bytes = f"{packet.timestamp_sim:.4f}:{packet.position.altitude_msl_m:.3f}:{packet.airspeed.true_airspeed_mps:.3f}:{packet.attitude.phi_rad:.4f}:{packet.attitude.theta_rad:.4f}".encode("utf-8")
+        frame_bytes = f"{packet.timestamp_sim:.4f}:{packet.position.altitude_msl_m:.3f}:{packet.airspeed.true_airspeed_mps:.3f}:{packet.attitude.phi_rad:.4f}:{packet.attitude.theta_rad:.4f}".encode()
         self.hasher.update(frame_bytes)
 
     def set_environment(self, params: dict[str, Any]) -> None:

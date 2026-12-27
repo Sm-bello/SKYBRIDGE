@@ -1,6 +1,12 @@
-import pytest
 import numpy as np
-from skybridge.core.telemetry import SkybridgeTelemetryPacket, AirspeedState, PositionState, HealthIndicator
+import pytest
+
+from skybridge.core.telemetry import (
+    AirspeedState,
+    HealthIndicator,
+    PositionState,
+    SkybridgeTelemetryPacket,
+)
 from skybridge.evaluation.domain_shift import DomainShiftEvaluator
 from skybridge.evaluation.phm_benchmark import PHMBenchmarkEvaluator
 
@@ -74,5 +80,5 @@ def test_phm_benchmark_evaluator():
     # RUL metrics
     true_rul = np.linspace(100.0, 0.0, 50)
     pred_rul = true_rul + np.random.normal(0, 2.0, 50)
-    rmse, mape = evaluator.evaluate_rul(true_rul, pred_rul)
+    rmse, _mape = evaluator.evaluate_rul(true_rul, pred_rul)
     assert rmse < 5.0

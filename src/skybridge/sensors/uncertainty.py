@@ -9,17 +9,18 @@ Corrupts ideal simulation states with aerospace sensor imperfections:
 """
 
 from __future__ import annotations
-from dataclasses import dataclass
+
 import collections
+from dataclasses import dataclass
 
 import numpy as np
 
 from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    PositionState,
-    Vector3D,
-    AngularRates,
     AirspeedState,
+    AngularRates,
+    PositionState,
+    SkybridgeTelemetryPacket,
+    Vector3D,
 )
 
 
@@ -42,7 +43,7 @@ class SensorUncertaintyEngine:
     """
     Simulates avionics sensor chain imperfections between physical truth and algorithms.
     """
-    def __init__(self, config: Optional[SensorNoiseConfig] = None, seed: Optional[int] = 42):
+    def __init__(self, config: SensorNoiseConfig | None = None, seed: int | None = 42):
         self.cfg = config or SensorNoiseConfig()
         self.rng = np.random.default_rng(seed)
 

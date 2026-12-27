@@ -8,11 +8,13 @@ Evaluates cross-platform model transferability, covariate shift, and aerodynamic
 """
 
 from __future__ import annotations
+
 import math
 from dataclasses import dataclass
+
 import numpy as np
-from scipy.stats import wasserstein_distance
 from scipy.spatial.distance import cdist
+from scipy.stats import wasserstein_distance
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
 from skybridge.simulators.jsbsim_adapter import AIRCRAFT_CONFIGS

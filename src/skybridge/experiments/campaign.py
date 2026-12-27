@@ -5,18 +5,19 @@ sensor uncertainty, fault injection, and cryptographic provenance recording.
 """
 
 from __future__ import annotations
-import uuid
-from dataclasses import dataclass, field
-from typing import Callable
 
-from skybridge.simulators.base import BaseSimulator
-from skybridge.core.telemetry import SkybridgeTelemetryPacket
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
 from skybridge.core.bus import TelemetryBus
-from skybridge.environment.turbulence import DrydenTurbulenceModel, DiscreteGustModel
-from skybridge.sensors.uncertainty import SensorUncertaintyEngine
+from skybridge.core.telemetry import SkybridgeTelemetryPacket
+from skybridge.environment.turbulence import DiscreteGustModel, DrydenTurbulenceModel
 from skybridge.faults.injector import FaultInjector, FaultSchedule
-from skybridge.safety.simplex import SimplexArbiter, SimplexState
 from skybridge.provenance.ledger import ProvenanceLedger, ProvenanceRecord
+from skybridge.safety.simplex import SimplexArbiter
+from skybridge.sensors.uncertainty import SensorUncertaintyEngine
+from skybridge.simulators.base import BaseSimulator
 
 
 @dataclass
@@ -82,7 +83,7 @@ class SimulationCampaign:
             "throttle": 0.65
         }
 
-    def run(self) -> List[SkybridgeTelemetryPacket]:
+    def run(self) -> list[SkybridgeTelemetryPacket]:
         """
         Execute the complete simulation campaign.
         Returns the full sequence of telemetry packets.
@@ -133,13 +134,9 @@ class SimulationCampaign:
 
             # 5. Runtime Assurance Safety Arbitration
             if self.simplex:
-                final_command, simplex_state, info = self.simplex.arbitrate(current_packet, lec_command)
-                rta_active = (simplex_state != SimplexState.LEC_ACTIVE)
-                mode_str = simplex_state.value
+                final_command, _simplex_state, _info = self.simplex.arbitrate(current_packet, lec_command)
             else:
                 final_command = lec_command
-                rta_active = False
-                mode_str = "nominal"
 
             # 6. Step Simulation
             current_packet = self.sim.step(final_command)

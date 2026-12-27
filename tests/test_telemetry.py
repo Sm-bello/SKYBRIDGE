@@ -1,15 +1,17 @@
 import os
-import pytest
+
 import numpy as np
 import pandas as pd
-from skybridge.core.telemetry import (
-    SkybridgeTelemetryPacket,
-    PositionState,
-    AttitudeAngles,
-    AngularRates,
-    AirspeedState,
-)
+import pytest
+
 from skybridge.core.bus import TelemetryBus
+from skybridge.core.telemetry import (
+    AirspeedState,
+    AngularRates,
+    AttitudeAngles,
+    PositionState,
+    SkybridgeTelemetryPacket,
+)
 
 
 def test_telemetry_packet_creation_and_vector():

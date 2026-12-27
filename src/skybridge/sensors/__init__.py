@@ -2,9 +2,9 @@
 SKYBRIDGE Sensors and Avionics Uncertainty Package.
 """
 
-from skybridge.sensors.uncertainty import SensorUncertaintyEngine, SensorNoiseConfig
+from skybridge.sensors.uncertainty import SensorNoiseConfig, SensorUncertaintyEngine
 
 __all__ = [
-    "SensorUncertaintyEngine",
     "SensorNoiseConfig",
+    "SensorUncertaintyEngine",
 ]

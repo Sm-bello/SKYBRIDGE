@@ -13,7 +13,7 @@ import json
 import os
 
 from skybridge.evaluation.domain_shift import DomainShiftEvaluator
-from skybridge.experiments.campaign import SimulationCampaign, CampaignConfig
+from skybridge.experiments.campaign import CampaignConfig, SimulationCampaign
 from skybridge.faults.injector import FaultSchedule
 from skybridge.simulators.component_adapter import OleoStrutAdapter
 from skybridge.simulators.jsbsim_adapter import JSBSimAdapter

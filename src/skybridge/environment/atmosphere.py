@@ -5,6 +5,7 @@ Computes International Standard Atmosphere (ISA) and non-standard off-nominal de
 """
 
 from __future__ import annotations
+
 import math
 from dataclasses import dataclass
 
