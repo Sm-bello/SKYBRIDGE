@@ -3,10 +3,10 @@
 [![CI](https://github.com/Sm-bello/SKYBRIDGE/actions/workflows/ci.yml/badge.svg)](https://github.com/Sm-bello/SKYBRIDGE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Standards: ASTM F3269--17](https://img.shields.io/badge/Safety-ASTM%20F3269--17-brightgreen.svg)](https://www.astm.org/)
+[![Architecture informed by ASTM F3269-21](https://img.shields.io/badge/Safety-ASTM%20F3269-21-lightgray.svg)](https://www.astm.org/)
 [![Provenance: W3C PROV--O](https://img.shields.io/badge/Provenance-W3C%20PROV--O-orange.svg)](https://www.w3.org/TR/prov-o/)
 
-**SKYBRIDGE** is an aerospace-grade verification testbed that unifies heterogeneous simulation assets—ranging from general aviation fixed-wing aircraft to multirotor UAVs and component-level hydromechanical assemblies—under a single, time-synchronized, standards-compliant experimental harness.
+**SKYBRIDGE** is a verification testbed that unifies heterogeneous simulation assets—ranging from general aviation fixed-wing aircraft to multirotor UAVs and component-level hydromechanical assemblies—under a single, time-synchronized experimental harness.
 
 ---
 
@@ -23,13 +23,13 @@
 
 ---
 
-## 🔬 Core Capabilities & World-Class Niches
+## 🔬 Core Capabilities
 
 ### 1. Physics-Constrained Domain-Shift Evaluation Engine
 Evaluates machine learning flight controllers and predictive digital twins across disparate airframes **without quietly retraining on test data**.
 - **1-Wasserstein Trajectory Distance ($\mathcal{W}_1$)** & **Maximum Mean Discrepancy (MMD)** over dynamic state manifolds.
 - **Generalization Transfer Gap** ($\Delta_{\text{transfer}}$) and normalized **Transferability Score**.
-- **Aerodynamic Saliency Attribution**: Correlates state tracking errors with stability derivative discrepancies ($C_{m\alpha}, C_{l\beta}, C_{n\beta}$) to pinpoint *why* transfer degraded.
+- **Aerodynamic discrepancy breakdown**: Compares stability derivative values between source and target aircraft configurations (table lookup; not causal attribution).
 
 ### 2. Multi-Physics Prognostics & Health Management (PHM)
 - **Electric Powertrain Aging**: 2nd-order Thévenin Battery Equivalent Circuit Model (ECM) coupled with Arrhenius aging ($R_{\text{int}}$ rise, $SoC$ drift) and BLDC motor winding degradation ($\Delta R_w$, thermal demagnetization).
@@ -37,14 +37,13 @@ Evaluates machine learning flight controllers and predictive digital twins acros
 - **Hydromechanical Landing Gear**: Oleo-pneumatic shock strut nitrogen gas leakage and hydraulic orifice seal erosion.
 
 ### 3. Aerospace Safety & Runtime Assurance (RTA)
-- **ASTM F3269-17 Simplex Architecture**: Continuously evaluates experimental Learning-Enabled Components (LEC). If flight envelope boundaries are breached, control is transferred to a certified deterministic baseline controller in under $\Delta t \le 10\text{ ms}$.
-- **Control Barrier Functions (CBF)**: Closed-form QP safety projection bounding angle of attack and pitch rates.
+- **Simplex runtime-assurance arbiter**: Continuously evaluates experimental learning-enabled components (LEC). If flight envelope boundaries are approached, control is transferred to a baseline fallback controller.
+- **Control Barrier Function (CBF)**: Closed-form barrier projection for angle-of-attack limits (not a QP solver; not yet wired into the campaign loop).
 - **Flight Envelope Protection**: Stall margin ($\alpha \le \alpha_{\text{stall}} - 2^\circ$), structural load factors ($-1.52g \le n_z \le +3.8g$), and $V_{\text{NE}}$ airspeed limits.
 
 ### 4. Cryptographic Data Provenance & Reproducibility
-- **W3C PROV-O** compliant JSON-LD provenance graphs.
-- **SHA-256 State Hashing**: Bitwise verification of every trajectory blackbox.
-- **Zero-Leakage Guarantee**: Cryptographic isolation between training and target-domain test evaluations.
+- **W3C PROV-O** JSON-LD provenance graphs.
+- **SHA-256 State Hashing**: SHA-256 hash of selected telemetry fields per simulation frame (timestamp, altitude, TAS, roll, pitch).
 
 ### 5. High-Throughput Standardized Telemetry Bus
 - Zero-copy streaming and storage in **Apache Parquet** columnar format.
@@ -95,33 +94,38 @@ pytest -v
 --- Domain-Shift Evaluation Results ---
  Source Asset:                  c172p
  Target Asset (Zero-Shot):      pa28
- 1-Wasserstein Trajectory Dist: 0.4287
- Maximum Mean Discrepancy (MMD):0.0612
- Source Tracking RMSE:          0.0418
- Target Tracking RMSE:          0.0894
- Generalization Gap:            +0.0476
- Transferability Score:         0.9546 / 1.0000
+ 1-Wasserstein Trajectory Dist: 0.0943
+ Maximum Mean Discrepancy (MMD):0.1135
+ Source Tracking RMSE:          0.1310
+ Target Tracking RMSE:          0.1312
+ Generalization Gap:            +0.0002
+ Transferability Score:         0.9998 / 1.0000
 
  Aerodynamic Discrepancy Breakdown:
-   - Cl_beta     : 27.0% discrepancy
+   - CL_alpha    : 4.8% discrepancy
    - Cm_alpha    : 18.0% discrepancy
    - Cm_de       : 13.3% discrepancy
-   - CL_alpha    : 4.8% discrepancy
+   - Cl_beta     : 27.0% discrepancy
+   - Cl_p        : 4.3% discrepancy
+   - Cl_da       : 4.8% discrepancy
+   - Cn_beta     : 10.8% discrepancy
+   - Cn_dr       : 10.8% discrepancy
  Primary Failure Drivers:       Cl_beta, Cm_alpha, Cm_de
 
 [2/3] Simulating Multirotor Battery ECM Aging & Motor Fault...
- Final Battery SoC:            99.64%
- Final Battery Voltage:        15.82 V
- Final Battery Temperature:    25.8 °C
+ Final Battery SoC:            99.33%
+ Final Battery Voltage:        15.72 V
+ Final Battery Temperature:    25.0 °C
  Final Motor 1 Health:         0.65
 
 [3/3] Simulating Oleo-Pneumatic Strut Touchdown PHM (Gas Leak)...
  Strut Gas Health Index:       0.60
- Peak Touchdown Load Factor:   2.45 g
- Max Shock Strut Compression:  14.2 cm (Limit: 25.0 cm)
+ Peak Touchdown Load Factor:   3.09 g
+ Max Shock Strut Compression:  25.0 cm (Limit: 25.0 cm)
 
 --- Cryptographic Provenance Export (W3C PROV-O) ---
- C172 Flight Hash (SHA-256):    c6e8648e58129...
+ C172 Flight Hash (SHA-256):    758150fe5c50bd8845889fb0e1967dfc00aca3e7e655bfb82352760fc8fd0d39
+ PA28 Flight Hash (SHA-256):    22eda97040f3f62bea01c14b662b6ea7fc879d326b9ba97b855cd5ecd2b6bb20
  W3C PROV-O JSON-LD saved to:   data/experiments_output/provenance_c172.jsonld
  Parquet telemetry saved to:    data/experiments_output
 ```
