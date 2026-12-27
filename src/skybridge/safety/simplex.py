@@ -5,9 +5,10 @@ and verified certified baseline safety controllers.
 """
 
 from __future__ import annotations
-from enum import Enum
-from typing import Dict, Any, Tuple, Optional, Callable
 from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Callable
+
 import numpy as np
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
@@ -25,8 +26,8 @@ class InterventionEvent:
     sim_time_s: float
     reason: str
     safety_margin: float
-    lec_commands: Dict[str, float]
-    safe_commands: Dict[str, float]
+    lec_commands: dict[str, float]
+    safe_commands: dict[str, float]
 
 
 class SimplexArbiter:
@@ -37,10 +38,10 @@ class SimplexArbiter:
     """
     def __init__(
         self,
-        envelope_monitor: Optional[FlightEnvelopeMonitor] = None,
+        envelope_monitor: FlightEnvelopeMonitor | None = None,
         margin_threshold: float = 0.15,         # Intervene when margin drops below 15%
         recovery_margin_threshold: float = 0.35, # Return authority to LEC only when margin recovers above 35%
-        baseline_controller: Optional[Callable[[SkybridgeTelemetryPacket], Dict[str, float]]] = None
+        baseline_controller: Callable[[SkybridgeTelemetryPacket], dict[str, float]] | None = None
     ):
         self.monitor = envelope_monitor or FlightEnvelopeMonitor()
         self.margin_threshold = margin_threshold
@@ -52,7 +53,7 @@ class SimplexArbiter:
         self.baseline_controller = baseline_controller or self._default_baseline_controller
 
     @staticmethod
-    def _default_baseline_controller(packet: SkybridgeTelemetryPacket) -> Dict[str, float]:
+    def _default_baseline_controller(packet: SkybridgeTelemetryPacket) -> dict[str, float]:
         """Certified robust baseline controller: level wings, trim pitch, hold cruise throttle."""
         phi = packet.attitude.phi_rad
         theta = packet.attitude.theta_rad
@@ -70,8 +71,8 @@ class SimplexArbiter:
     def arbitrate(
         self,
         packet: SkybridgeTelemetryPacket,
-        lec_command: Dict[str, float]
-    ) -> Tuple[Dict[str, float], SimplexState, Dict[str, Any]]:
+        lec_command: dict[str, float]
+    ) -> tuple[dict[str, float], SimplexState, dict[str, Any]]:
         """
         Evaluate current vehicle state and arbitrate between LEC and Baseline.
         Returns:

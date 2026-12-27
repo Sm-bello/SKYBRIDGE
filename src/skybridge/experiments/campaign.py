@@ -6,8 +6,8 @@ sensor uncertainty, fault injection, and cryptographic provenance recording.
 
 from __future__ import annotations
 import uuid
-from typing import Dict, Any, List, Optional, Callable
 from dataclasses import dataclass, field
+from typing import Any, Callable
 
 from skybridge.simulators.base import BaseSimulator
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
@@ -25,10 +25,10 @@ class CampaignConfig:
     duration_s: float = 30.0
     dt: float = 0.02
     random_seed: int = 42
-    turbulence_severity: Optional[str] = None         # 'light', 'moderate', 'severe'
-    gust: Optional[DiscreteGustModel] = None
+    turbulence_severity: str | None = None         # 'light', 'moderate', 'severe'
+    gust: DiscreteGustModel | None = None
     enable_sensor_noise: bool = True
-    fault_schedules: List[FaultSchedule] = field(default_factory=list)
+    fault_schedules: list[FaultSchedule] = field(default_factory=list)
     enable_simplex_rta: bool = True
 
 
@@ -40,7 +40,7 @@ class SimulationCampaign:
         self,
         simulator: BaseSimulator,
         config: CampaignConfig,
-        policy: Optional[Callable[[SkybridgeTelemetryPacket], Dict[str, float]]] = None
+        policy: Callable[[SkybridgeTelemetryPacket], dict[str, float]] | None = None
     ):
         self.sim = simulator
         self.cfg = config
@@ -73,7 +73,7 @@ class SimulationCampaign:
         self.simplex = SimplexArbiter() if self.cfg.enable_simplex_rta else None
 
     @staticmethod
-    def _default_nominal_policy(packet: SkybridgeTelemetryPacket) -> Dict[str, float]:
+    def _default_nominal_policy(packet: SkybridgeTelemetryPacket) -> dict[str, float]:
         """Default trim holding policy for aircraft."""
         return {
             "elevator": -0.02, # Slight up-elevator for level cruise trim

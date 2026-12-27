@@ -9,7 +9,8 @@ Simulates oleo-pneumatic shock strut dynamics during touchdown impact and taxi:
 
 from __future__ import annotations
 import math
-from typing import Dict, Any, Optional, Tuple
+from typing import Any
+
 import numpy as np
 
 from skybridge.simulators.base import BaseSimulator
@@ -49,8 +50,8 @@ class OleoStrutAdapter(BaseSimulator):
         # Component health states
         self.gas_health = 1.0                # 1.0 = full pre-charge, 0.0 = total pressure loss
         self.seal_health = 1.0               # 1.0 = pristine seal, 0.0 = blown seal
-        self.faults: Dict[str, Dict[str, Any]] = {}
-        self.health_states: Dict[str, HealthIndicator] = {
+        self.faults: dict[str, dict[str, Any]] = {}
+        self.health_states: dict[str, HealthIndicator] = {
             "gas_charge": HealthIndicator("gas_charge", 1.0),
             "hydraulic_seal": HealthIndicator("hydraulic_seal", 1.0),
         }
@@ -61,7 +62,7 @@ class OleoStrutAdapter(BaseSimulator):
         self.impact_velocity_mps = -2.5       # Touchdown sink rate [m/s]
         self.reset()
 
-    def reset(self, initial_state: Optional[Dict[str, Any]] = None) -> SkybridgeTelemetryPacket:
+    def reset(self, initial_state: dict[str, Any] | None = None) -> SkybridgeTelemetryPacket:
         self.sim_time = 0.0
         self.sequence_number = 0
         self.stroke_m = 0.0
@@ -94,7 +95,7 @@ class OleoStrutAdapter(BaseSimulator):
         elif component == "hydraulic_seal":
             self.seal_health = health
 
-    def step(self, control_inputs: Dict[str, float]) -> SkybridgeTelemetryPacket:
+    def step(self, control_inputs: dict[str, float]) -> SkybridgeTelemetryPacket:
         """Advance drop-test or touchdown impact by dt."""
         g = 9.80665
         s = self.stroke_m
@@ -145,7 +146,7 @@ class OleoStrutAdapter(BaseSimulator):
 
         return self._package_state(f_total, p_gas, control_inputs)
 
-    def _package_state(self, f_total: float, p_gas: float, control_inputs: Dict[str, float]) -> SkybridgeTelemetryPacket:
+    def _package_state(self, f_total: float, p_gas: float, control_inputs: dict[str, float]) -> SkybridgeTelemetryPacket:
         g = 9.80665
         nz = f_total / (self.sprung_mass_kg * g)
         return SkybridgeTelemetryPacket(

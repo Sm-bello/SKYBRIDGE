@@ -7,7 +7,8 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Optional, Any
+from typing import Any
+
 import numpy as np
 
 from skybridge.core.types import (
@@ -51,16 +52,16 @@ class SkybridgeTelemetryPacket:
     # 3. Actuation and Control
     control_commands: Dict[str, float] = field(default_factory=dict) # e.g. {'elevator': 0.1, ...}
     control_actuals: Dict[str, float] = field(default_factory=dict)  # True actuator surface deflections
-    throttles: List[float] = field(default_factory=list)             # Normalized [0, 1]
+    throttles: list[float] = field(default_factory=list)             # Normalized [0, 1]
 
     # 4. Propulsion & Powertrain Telemetry
-    propulsion_rpm: List[float] = field(default_factory=list)
-    battery: Optional[BatteryState] = None
-    fuel_remaining_kg: Optional[float] = None
+    propulsion_rpm: list[float] = field(default_factory=list)
+    battery: BatteryState | None = None
+    fuel_remaining_kg: float | None = None
 
     # 5. Component Health & Prognostics (PHM)
-    health_states: Dict[str, HealthIndicator] = field(default_factory=dict)
-    active_fault_metadata: Dict[str, Any] = field(default_factory=dict)
+    health_states: dict[str, HealthIndicator] = field(default_factory=dict)
+    active_fault_metadata: dict[str, Any] = field(default_factory=dict)
 
     # 6. Safety & Runtime Assurance (RTA)
     safety_envelope_margin: float = 1.0                              # Normalized distance to limit [0, 1]
@@ -94,11 +95,11 @@ class SkybridgeTelemetryPacket:
             self.safety_envelope_margin,
         ], dtype=np.float64)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert entire packet to nested dictionary."""
         return asdict(self)
 
-    def to_flat_dict(self) -> Dict[str, Any]:
+    def to_flat_dict(self) -> dict[str, Any]:
         """Flatten packet into single-level dictionary suitable for tabular Parquet columns."""
         res: Dict[str, Any] = {
             "timestamp_sim": self.timestamp_sim,

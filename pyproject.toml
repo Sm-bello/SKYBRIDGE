@@ -9,7 +9,7 @@ description = "Cross-Platform UAV and Aircraft Simulation-to-Reality Verificatio
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [
-    { name = "Sm-bello" }
+    { name = "Mohammed Bello Sani" }
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

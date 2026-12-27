@@ -9,7 +9,6 @@ Evaluates cross-platform model transferability, covariate shift, and aerodynamic
 
 from __future__ import annotations
 import math
-from typing import Dict, Any, List, Tuple, Optional
 from dataclasses import dataclass
 import numpy as np
 from scipy.stats import wasserstein_distance
@@ -30,8 +29,8 @@ class DomainShiftReport:
     target_tracking_error_rmse: float
     generalization_gap: float            # (Target RMSE - Source RMSE)
     transferability_score: float         # 1.0 = perfect transfer, 0.0 = catastrophic failure
-    aerodynamic_divergence: Dict[str, float]
-    primary_failure_drivers: List[Tuple[str, float]]
+    aerodynamic_divergence: dict[str, float]
+    primary_failure_drivers: list[tuple[str, float]]
 
 
 class DomainShiftEvaluator:
@@ -93,8 +92,8 @@ class DomainShiftEvaluator:
         self,
         source_asset: str,
         target_asset: str,
-        state_divergences: Dict[str, float]
-    ) -> Tuple[Dict[str, float], List[Tuple[str, float]]]:
+        state_divergences: dict[str, float]
+    ) -> tuple[dict[str, float], list[tuple[str, float]]]:
         """
         Identifies aerodynamic stability derivative discrepancies that drive performance collapse.
         For example:
@@ -126,9 +125,9 @@ class DomainShiftEvaluator:
         self,
         source_asset: str,
         target_asset: str,
-        source_packets: List[SkybridgeTelemetryPacket],
-        target_packets: List[SkybridgeTelemetryPacket],
-        desired_trajectory: Optional[np.ndarray] = None
+        source_packets: list[SkybridgeTelemetryPacket],
+        target_packets: list[SkybridgeTelemetryPacket],
+        desired_trajectory: np.ndarray | None = None
     ) -> DomainShiftReport:
         """
         Execute full domain shift evaluation between source and target datasets.

@@ -8,7 +8,7 @@ Implements:
 
 from __future__ import annotations
 import math
-from typing import Tuple, Optional
+
 import numpy as np
 
 
@@ -17,7 +17,7 @@ class DrydenTurbulenceModel:
     Dryden continuous turbulence model (MIL-F-8785C).
     Uses recursive 1st and 2nd-order digital shaping filters driven by Gaussian white noise.
     """
-    def __init__(self, severity: str = "moderate", seed: Optional[int] = 42):
+    def __init__(self, severity: str = "moderate", seed: int | None = 42):
         self.rng = np.random.default_rng(seed)
         
         # Turbulence severity levels at 20 ft (6 m): W20 in knots
@@ -35,7 +35,7 @@ class DrydenTurbulenceModel:
         self.state_w1 = 0.0
         self.state_w2 = 0.0
 
-    def step(self, airspeed_mps: float, altitude_m: float, dt: float) -> Tuple[float, float, float]:
+    def step(self, airspeed_mps: float, altitude_m: float, dt: float) -> tuple[float, float, float]:
         """
         Generate instantaneous turbulence velocity vector (u_g, v_g, w_g) in body frame [m/s].
         """
@@ -98,7 +98,7 @@ class DiscreteGustModel:
         self.d_m = gust_length_m
         self.start_time = start_time_s
 
-    def get_gust(self, sim_time_s: float, airspeed_mps: float) -> Tuple[float, float, float]:
+    def get_gust(self, sim_time_s: float, airspeed_mps: float) -> tuple[float, float, float]:
         """Compute vertical gust velocity [m/s] at current simulation time."""
         if sim_time_s < self.start_time:
             return (0.0, 0.0, 0.0)

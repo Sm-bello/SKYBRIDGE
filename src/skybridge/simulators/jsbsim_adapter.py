@@ -7,7 +7,8 @@ aerodynamic physics engine fallback.
 
 from __future__ import annotations
 import math
-from typing import Dict, Any, Optional, Tuple, List
+from typing import Any
+
 import numpy as np
 
 from skybridge.simulators.base import BaseSimulator
@@ -108,8 +109,8 @@ class JSBSimAdapter(BaseSimulator):
         self.cfg = AIRCRAFT_CONFIGS[model_key]
 
         # Fault and degradation parameters
-        self.faults: Dict[str, Dict[str, Any]] = {}
-        self.health_states: Dict[str, HealthIndicator] = {
+        self.faults: dict[str, dict[str, Any]] = {}
+        self.health_states: dict[str, HealthIndicator] = {
             "elevator_actuator": HealthIndicator("elevator_actuator", 1.0),
             "aileron_actuator": HealthIndicator("aileron_actuator", 1.0),
             "rudder_actuator": HealthIndicator("rudder_actuator", 1.0),
@@ -159,7 +160,7 @@ class JSBSimAdapter(BaseSimulator):
             severity=abs(magnitude)
         )
 
-    def _apply_actuator_faults(self, controls: Dict[str, float]) -> Dict[str, float]:
+    def _apply_actuator_faults(self, controls: dict[str, float]) -> dict[str, float]:
         """Apply active degradation and faults to commanded control deflections."""
         actuals = {
             "elevator": controls.get("elevator", 0.0),
@@ -197,7 +198,7 @@ class JSBSimAdapter(BaseSimulator):
         actuals["throttle"] = float(np.clip(actuals["throttle"], 0.0, 1.0))
         return actuals
 
-    def _derivatives(self, state: np.ndarray, controls: Dict[str, float]) -> np.ndarray:
+    def _derivatives(self, state: np.ndarray, controls: dict[str, float]) -> np.ndarray:
         """Compute state derivative d(state)/dt for 6-DoF flight dynamics."""
         u, v, w, p, q, r, phi, theta, psi, x, y, z = state
         
@@ -338,7 +339,7 @@ class JSBSimAdapter(BaseSimulator):
 
         return self.get_state(actual_controls)
 
-    def get_state(self, actual_controls: Optional[Dict[str, float]] = None) -> SkybridgeTelemetryPacket:
+    def get_state(self, actual_controls: dict[str, float] | None = None) -> SkybridgeTelemetryPacket:
         u, v, w, p, q, r, phi, theta, psi, x, y, z = self.state
         v_a = math.sqrt(max(0.01, u*u + v*v + w*w))
         alpha = math.atan2(w, max(0.1, u))

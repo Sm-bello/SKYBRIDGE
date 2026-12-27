@@ -6,7 +6,7 @@ Real-time monitoring of aerodynamic, structural, airspeed, and attitude safety l
 from __future__ import annotations
 import math
 from dataclasses import dataclass
-from typing import Tuple, Dict, Any
+from typing import Any
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
 
@@ -32,7 +32,7 @@ class FlightEnvelopeMonitor:
     def __init__(self, limits: EnvelopeLimits = EnvelopeLimits()):
         self.limits = limits
 
-    def check(self, packet: SkybridgeTelemetryPacket) -> Tuple[bool, float, Dict[str, Any]]:
+    def check(self, packet: SkybridgeTelemetryPacket) -> tuple[bool, float, dict[str, Any]]:
         """
         Evaluate envelope status for a given telemetry packet.
         Returns:

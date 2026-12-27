@@ -7,11 +7,11 @@ Ensures 100% reproducible aerospace simulation campaigns conforming to W3C PROV-
 """
 
 from __future__ import annotations
-import json
 import hashlib
+import json
 import time
-from typing import Dict, Any, List, Optional
 from dataclasses import dataclass, field, asdict
+from typing import Any
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
 
@@ -22,8 +22,8 @@ class ProvenanceRecord:
     asset_id: str
     git_commit_hash: str
     random_seed: int
-    environment_params: Dict[str, Any]
-    fault_schedule_summary: List[Dict[str, Any]]
+    environment_params: dict[str, Any]
+    fault_schedule_summary: list[dict[str, Any]]
     total_frames: int
     duration_sim_s: float
     trajectory_sha256: str
@@ -41,8 +41,8 @@ class ProvenanceLedger:
         self.hasher = hashlib.sha256()
         self._frame_count = 0
         self._last_sim_time = 0.0
-        self.env_params: Dict[str, Any] = {}
-        self.fault_summaries: List[Dict[str, Any]] = []
+        self.env_params: dict[str, Any] = {}
+        self.fault_summaries: list[dict[str, Any]] = []
 
     def log_frame(self, packet: SkybridgeTelemetryPacket) -> None:
         """Feed telemetry frame data into incremental SHA-256 hasher."""
@@ -53,10 +53,10 @@ class ProvenanceLedger:
         frame_bytes = f"{packet.timestamp_sim:.4f}:{packet.position.altitude_msl_m:.3f}:{packet.airspeed.true_airspeed_mps:.3f}:{packet.attitude.phi_rad:.4f}:{packet.attitude.theta_rad:.4f}".encode("utf-8")
         self.hasher.update(frame_bytes)
 
-    def set_environment(self, params: Dict[str, Any]) -> None:
+    def set_environment(self, params: dict[str, Any]) -> None:
         self.env_params = dict(params)
 
-    def set_faults(self, faults: List[Dict[str, Any]]) -> None:
+    def set_faults(self, faults: list[dict[str, Any]]) -> None:
         self.fault_summaries = list(faults)
 
     def generate_record(self, git_commit: str = "HEAD") -> ProvenanceRecord:
@@ -73,7 +73,7 @@ class ProvenanceLedger:
             trajectory_sha256=self.hasher.hexdigest(),
         )
 
-    def export_w3c_prov_jsonld(self, record: ProvenanceRecord) -> Dict[str, Any]:
+    def export_w3c_prov_jsonld(self, record: ProvenanceRecord) -> dict[str, Any]:
         """Convert provenance record to standard W3C PROV-O JSON-LD format."""
         return {
             "@context": "http://www.w3.org/ns/prov#",

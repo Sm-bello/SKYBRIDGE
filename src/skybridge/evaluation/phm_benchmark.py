@@ -5,8 +5,8 @@ Evaluates degradation detection, fault classification, and Remaining Useful Life
 
 from __future__ import annotations
 import math
-from typing import List, Dict, Any, Tuple
 from dataclasses import dataclass
+
 import numpy as np
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
@@ -29,10 +29,10 @@ class PHMBenchmarkEvaluator:
     """
     def evaluate_fault_detection(
         self,
-        packets: List[SkybridgeTelemetryPacket],
-        predicted_alarms: List[bool],
+        packets: list[SkybridgeTelemetryPacket],
+        predicted_alarms: list[bool],
         target_component: str
-    ) -> Tuple[float, float, float, float]:
+    ) -> tuple[float, float, float, float]:
         """
         Evaluate binary alarm series against ground truth fault injection timeline.
         Returns:
@@ -84,7 +84,7 @@ class PHMBenchmarkEvaluator:
         self,
         true_rul_s: np.ndarray,
         predicted_rul_s: np.ndarray
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """Compute RMSE and MAPE for Remaining Useful Life predictions."""
         error = predicted_rul_s - true_rul_s
         rmse = float(np.sqrt(np.mean(error ** 2)))

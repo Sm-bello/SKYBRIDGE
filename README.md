@@ -159,7 +159,7 @@ If you use SKYBRIDGE in your research on aerospace digital twins, domain adaptat
 
 ```bibtex
 @software{skybridge2026,
-  author = {Sm-bello},
+  author = {Mohammed Bello Sani},
   title = {SKYBRIDGE: Cross-Platform UAV and Aircraft Simulation-to-Reality Verification Environment},
   year = {2026},
   url = {https://github.com/Sm-bello/SKYBRIDGE}

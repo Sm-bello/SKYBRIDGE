@@ -6,7 +6,6 @@ Provides immutable vector and coordinate representation helpers.
 from __future__ import annotations
 import math
 from dataclasses import dataclass
-from typing import Tuple
 
 
 @dataclass(frozen=True)
@@ -16,7 +15,7 @@ class Vector3D:
     y: float = 0.0
     z: float = 0.0
 
-    def to_tuple(self) -> Tuple[float, float, float]:
+    def to_tuple(self) -> tuple[float, float, float]:
         return (self.x, self.y, self.z)
 
     def magnitude(self) -> float:

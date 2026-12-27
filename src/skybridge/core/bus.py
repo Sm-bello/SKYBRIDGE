@@ -5,8 +5,9 @@ and high-throughput Apache Parquet persistence.
 """
 
 from __future__ import annotations
-from typing import Callable, List, Optional
 import os
+from typing import Callable
+
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -22,8 +23,8 @@ class TelemetryBus:
     """
     def __init__(self, buffer_capacity: int = 100000):
         self.buffer_capacity = buffer_capacity
-        self._buffer: List[SkybridgeTelemetryPacket] = []
-        self._subscribers: List[Callable[[SkybridgeTelemetryPacket], None]] = []
+        self._buffer: list[SkybridgeTelemetryPacket] = []
+        self._subscribers: list[Callable[[SkybridgeTelemetryPacket], None]] = []
 
     def subscribe(self, callback: Callable[[SkybridgeTelemetryPacket], None]) -> None:
         """Register a callback to receive packets in real-time."""
@@ -42,11 +43,11 @@ class TelemetryBus:
                 # Catch subscriber errors to avoid breaking telemetry pipeline
                 pass
 
-    def get_latest_packet(self) -> Optional[SkybridgeTelemetryPacket]:
+    def get_latest_packet(self) -> SkybridgeTelemetryPacket | None:
         """Return the most recently received packet."""
         return self._buffer[-1] if self._buffer else None
 
-    def get_all_packets(self) -> List[SkybridgeTelemetryPacket]:
+    def get_all_packets(self) -> list[SkybridgeTelemetryPacket]:
         """Return a copy of all buffered packets."""
         return list(self._buffer)
 

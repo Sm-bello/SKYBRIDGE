@@ -10,8 +10,8 @@ Corrupts ideal simulation states with aerospace sensor imperfections:
 
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
 import collections
+
 import numpy as np
 
 from skybridge.core.telemetry import (
@@ -55,7 +55,7 @@ class SensorUncertaintyEngine:
         self._delay_buffer: collections.deque[SkybridgeTelemetryPacket] = collections.deque(
             maxlen=max(1, self.cfg.latency_steps + 1)
         )
-        self._last_emitted_packet: Optional[SkybridgeTelemetryPacket] = None
+        self._last_emitted_packet: SkybridgeTelemetryPacket | None = None
 
     def reset(self) -> None:
         self.gyro_bias = np.zeros(3, dtype=np.float64)

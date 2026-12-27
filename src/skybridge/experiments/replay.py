@@ -4,7 +4,8 @@ Provides deterministic time-series playback and state reconstruction from Parque
 """
 
 from __future__ import annotations
-from typing import List, Generator, Optional
+from typing import Generator
+
 import pandas as pd
 import pyarrow.parquet as pq
 

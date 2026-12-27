@@ -8,7 +8,8 @@ Implements 6-DoF multirotor aerodynamics with electric powertrain modeling:
 
 from __future__ import annotations
 import math
-from typing import Dict, Any, Optional, Tuple, List
+from typing import Any
+
 import numpy as np
 
 from skybridge.simulators.base import BaseSimulator
@@ -56,8 +57,8 @@ class MultirotorAdapter(BaseSimulator):
         self.motor_resistance = [0.065] * 4      # Inter-turn winding resistance [Ohm]
 
         # Fault tracking
-        self.faults: Dict[str, Dict[str, Any]] = {}
-        self.health_states: Dict[str, HealthIndicator] = {
+        self.faults: dict[str, dict[str, Any]] = {}
+        self.health_states: dict[str, HealthIndicator] = {
             "battery_pack": HealthIndicator("battery_pack", 1.0),
             "motor_1": HealthIndicator("motor_1", 1.0),
             "motor_2": HealthIndicator("motor_2", 1.0),
@@ -69,7 +70,7 @@ class MultirotorAdapter(BaseSimulator):
         self.state = np.zeros(12, dtype=np.float64)
         self.reset()
 
-    def reset(self, initial_state: Optional[Dict[str, Any]] = None) -> SkybridgeTelemetryPacket:
+    def reset(self, initial_state: dict[str, Any] | None = None) -> SkybridgeTelemetryPacket:
         self.sim_time = 0.0
         self.sequence_number = 0
         self.battery_soc = 1.0
@@ -113,7 +114,7 @@ class MultirotorAdapter(BaseSimulator):
             if 0 <= m_idx < 4:
                 self.motor_health[m_idx] = health
 
-    def step(self, control_inputs: Dict[str, float]) -> SkybridgeTelemetryPacket:
+    def step(self, control_inputs: dict[str, float]) -> SkybridgeTelemetryPacket:
         """
         Advance multirotor dynamics by dt with normalized motor throttles [0.0 - 1.0].
         Controls: {'m1': float, 'm2': float, 'm3': float, 'm4': float} or
@@ -225,7 +226,7 @@ class MultirotorAdapter(BaseSimulator):
 
         return self._package_state(m_cmds, omega, total_thrust, i_batt, v_terminal, r_int)
 
-    def _package_state(self, m_cmds: List[float], omega: List[float], total_thrust: float, i_batt: float, v_terminal: float, r_int: float) -> SkybridgeTelemetryPacket:
+    def _package_state(self, m_cmds: list[float], omega: list[float], total_thrust: float, i_batt: float, v_terminal: float, r_int: float) -> SkybridgeTelemetryPacket:
         u, v, w, p, q, r, phi, theta, psi, x, y, z = self.state
         m = self.mass_kg
         g = 9.80665

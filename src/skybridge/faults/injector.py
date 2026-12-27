@@ -6,7 +6,8 @@ electric powertrain, control surfaces, and mechanical landing gear.
 
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import List, Dict, Any, Optional
+from typing import Any
+
 import numpy as np
 
 from skybridge.simulators.base import BaseSimulator
@@ -26,9 +27,9 @@ class FaultInjector:
     """
     Manages timed or condition-based fault injection during simulation campaigns.
     """
-    def __init__(self, schedules: Optional[List[FaultSchedule]] = None):
+    def __init__(self, schedules: list[FaultSchedule] | None = None):
         self.schedules = schedules or []
-        self._active_injections: Dict[str, float] = {}
+        self._active_injections: dict[str, float] = {}
 
     def add_fault(self, schedule: FaultSchedule) -> None:
         self.schedules.append(schedule)
@@ -52,5 +53,5 @@ class FaultInjector:
                 )
                 self._active_injections[f"{sched.component}:{sched.fault_type}"] = current_mag
 
-    def get_active_faults(self) -> Dict[str, float]:
+    def get_active_faults(self) -> dict[str, float]:
         return dict(self._active_injections)

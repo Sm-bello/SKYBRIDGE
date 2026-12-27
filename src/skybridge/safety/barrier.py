@@ -5,7 +5,8 @@ Enforces forward invariance of the safe flight envelope set via closed-form barr
 
 from __future__ import annotations
 import math
-from typing import Dict, Any, Tuple
+from typing import Any
+
 import numpy as np
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
@@ -23,8 +24,8 @@ class ControlBarrierFilter:
     def filter_control(
         self,
         packet: SkybridgeTelemetryPacket,
-        proposed_commands: Dict[str, float]
-    ) -> Tuple[Dict[str, float], bool]:
+        proposed_commands: dict[str, float]
+    ) -> tuple[dict[str, float], bool]:
         """
         Projects proposed elevator command onto safe barrier set.
         Returns:
