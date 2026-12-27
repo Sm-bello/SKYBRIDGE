@@ -12,10 +12,7 @@ Demonstrates:
 import json
 import os
 
-import skybridge
-
 from skybridge.evaluation.domain_shift import DomainShiftEvaluator
-from skybridge.evaluation.phm_benchmark import PHMBenchmarkEvaluator
 from skybridge.experiments.campaign import SimulationCampaign, CampaignConfig
 from skybridge.faults.injector import FaultSchedule
 from skybridge.simulators.component_adapter import OleoStrutAdapter

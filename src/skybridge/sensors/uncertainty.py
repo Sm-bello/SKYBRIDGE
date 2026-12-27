@@ -9,7 +9,7 @@ Corrupts ideal simulation states with aerospace sensor imperfections:
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import collections
 
 import numpy as np
@@ -18,7 +18,6 @@ from skybridge.core.telemetry import (
     SkybridgeTelemetryPacket,
     PositionState,
     Vector3D,
-    AttitudeAngles,
     AngularRates,
     AirspeedState,
 )

@@ -6,9 +6,6 @@ electric powertrain, control surfaces, and mechanical landing gear.
 
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Any
-
-import numpy as np
 
 from skybridge.simulators.base import BaseSimulator
 

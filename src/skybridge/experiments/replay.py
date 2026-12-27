@@ -7,7 +7,6 @@ from __future__ import annotations
 from typing import Generator
 
 import pandas as pd
-import pyarrow.parquet as pq
 
 from skybridge.core.telemetry import (
     SkybridgeTelemetryPacket,

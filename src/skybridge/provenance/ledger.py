@@ -8,9 +8,8 @@ Ensures 100% reproducible aerospace simulation campaigns conforming to W3C PROV-
 
 from __future__ import annotations
 import hashlib
-import json
 import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from typing import Any
 
 from skybridge.core.telemetry import SkybridgeTelemetryPacket

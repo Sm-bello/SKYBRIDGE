@@ -11,15 +11,11 @@ from __future__ import annotations
 import math
 from typing import Any
 
-import numpy as np
-
 from skybridge.simulators.base import BaseSimulator
 from skybridge.core.telemetry import (
     SkybridgeTelemetryPacket,
     PositionState,
     Vector3D,
-    AttitudeAngles,
-    AngularRates,
     AirspeedState,
     HealthIndicator,
 )

@@ -7,13 +7,13 @@ sensor uncertainty, fault injection, and cryptographic provenance recording.
 from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Callable
 
 from skybridge.simulators.base import BaseSimulator
 from skybridge.core.telemetry import SkybridgeTelemetryPacket
 from skybridge.core.bus import TelemetryBus
 from skybridge.environment.turbulence import DrydenTurbulenceModel, DiscreteGustModel
-from skybridge.sensors.uncertainty import SensorUncertaintyEngine, SensorNoiseConfig
+from skybridge.sensors.uncertainty import SensorUncertaintyEngine
 from skybridge.faults.injector import FaultInjector, FaultSchedule
 from skybridge.safety.simplex import SimplexArbiter, SimplexState
 from skybridge.provenance.ledger import ProvenanceLedger, ProvenanceRecord
