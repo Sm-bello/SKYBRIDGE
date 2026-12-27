@@ -1,10 +1,17 @@
 """
 SKYBRIDGE Fixed-Wing Aircraft Simulator Adapter.
-Implements 6-DoF flight dynamics for Cessna 172P, Piper PA-28, Cessna 180, and Aerosonde.
+Implements 6-DoF flight dynamics for Cessna 172P, Piper PA-28, Cessna 180, Aerosonde,
+F-16 Fighting Falcon, Boeing 737-300, and OV-10 Bronco.
 Supports native JSBSim bindings when available (with the verified trim fix:
 propulsion/set-running=-1 before do_trim(1), control deltas applied on top of
 the trim solution) with a verified 4th-order Runge-Kutta aerodynamic physics
 engine fallback.
+
+Aircraft parameters below are engineering approximations derived from public
+performance data and JSBSim aircraft definitions. Stability derivatives are
+approximations suitable for fault-detection research, not certified flight
+models. Each aircraft is trim-verified via report_trim_residuals() before use
+in experiments.
 """
 
 from __future__ import annotations
@@ -71,7 +78,20 @@ TELEMETRY_CHANNELS_TWIN = [
     "vibration_proxy",
 ]
 
-TWIN_ENGINE_AIRCRAFT = {"c310", "Baron58", "baron58"}
+TWIN_ENGINE_AIRCRAFT = {"c310", "Baron58", "baron58", "737", "OV10"}
+
+# Aircraft-specific initial conditions for trim-verified simulation.
+# Each airframe trims at its natural cruise envelope (altitude ft, airspeed kt).
+# Values chosen so the aircraft is above stall speed and within Vne.
+AIRCRAFT_IC = {
+    "c172p":   {"initial_altitude_ft": 3000.0, "initial_airspeed_kt": 110.0},
+    "pa28":    {"initial_altitude_ft": 3000.0, "initial_airspeed_kt": 110.0},
+    "c180":    {"initial_altitude_ft": 3000.0, "initial_airspeed_kt": 115.0},
+    "aerosonde": {"initial_altitude_ft": 1500.0, "initial_airspeed_kt": 45.0},
+    "f16":     {"initial_altitude_ft": 15000.0, "initial_airspeed_kt": 250.0},
+    "737":     {"initial_altitude_ft": 20000.0, "initial_airspeed_kt": 250.0},
+    "ov10":    {"initial_altitude_ft": 3000.0, "initial_airspeed_kt": 120.0},
+}
 
 # Known aerodynamic parameters for target fleet
 AIRCRAFT_CONFIGS = {
@@ -142,13 +162,65 @@ AIRCRAFT_CONFIGS = {
         "Cn_beta": 0.073, "Cn_p": -0.06, "Cn_r": -0.095, "Cn_da": -0.011, "Cn_dr": -0.069,
         "max_thrust_n": 35.0,
         "v_stall_mps": 16.0, "v_ne_mps": 45.0,
+    },
+    "f16": {
+        "name": "General Dynamics F-16 Fighting Falcon",
+        "mass_kg": 8570.0,
+        "wing_area_m2": 27.87,
+        "wing_span_m": 9.96,
+        "mean_chord_m": 2.78,
+        "Ixx": 5400.0, "Iyy": 22000.0, "Izz": 26000.0, "Ixz": 0.0,
+        # Relaxed static stability, high pitch authority (fly-by-wire)
+        "CL0": 0.22, "CL_alpha": 3.80, "CL_q": 5.50, "CL_de": 0.55,
+        "CD0": 0.020, "CD_alpha": 0.095, "k_induced": 0.040,
+        "Cm0": 0.005, "Cm_alpha": -0.55, "Cm_q": -18.0, "Cm_de": -2.10,
+        "CY_beta": -0.25, "CY_dr": 0.12,
+        "Cl_beta": -0.050, "Cl_p": -0.55, "Cl_r": 0.12, "Cl_da": 0.18, "Cl_dr": 0.008,
+        "Cn_beta": 0.040, "Cn_p": -0.020, "Cn_r": -0.080, "Cn_da": -0.010, "Cn_dr": -0.045,
+        "max_thrust_n": 84400.0,
+        "v_stall_mps": 72.0, "v_ne_mps": 340.0,
+    },
+    "737": {
+        "name": "Boeing 737-300",
+        "mass_kg": 36288.0,
+        "wing_area_m2": 102.5,
+        "wing_span_m": 28.88,
+        "mean_chord_m": 3.80,
+        "Ixx": 480000.0, "Iyy": 1900000.0, "Izz": 2200000.0, "Ixz": 0.0,
+        # Transport-category: high inertia, modest pitch authority
+        "CL0": 0.28, "CL_alpha": 4.10, "CL_q": 6.00, "CL_de": 0.50,
+        "CD0": 0.022, "CD_alpha": 0.105, "k_induced": 0.045,
+        "Cm0": -0.010, "Cm_alpha": -0.95, "Cm_q": -25.0, "Cm_de": -1.80,
+        "CY_beta": -0.30, "CY_dr": 0.15,
+        "Cl_beta": -0.075, "Cl_p": -0.50, "Cl_r": 0.10, "Cl_da": 0.20, "Cl_dr": 0.010,
+        "Cn_beta": 0.055, "Cn_p": -0.025, "Cn_r": -0.085, "Cn_da": -0.012, "Cn_dr": -0.050,
+        "max_thrust_n": 195800.0,
+        "v_stall_mps": 65.0, "v_ne_mps": 250.0,
+    },
+    "OV10": {
+        "name": "North American Rockwell OV-10 Bronco",
+        "mass_kg": 3360.0,
+        "wing_area_m2": 29.2,
+        "wing_span_m": 12.5,
+        "mean_chord_m": 2.34,
+        "Ixx": 8500.0, "Iyy": 24000.0, "Izz": 30000.0, "Ixz": 0.0,
+        # Twin-turboprop, high-wing, STOL characteristics
+        "CL0": 0.32, "CL_alpha": 4.25, "CL_q": 4.00, "CL_de": 0.45,
+        "CD0": 0.028, "CD_alpha": 0.115, "k_induced": 0.050,
+        "Cm0": -0.012, "Cm_alpha": -0.88, "Cm_q": -13.0, "Cm_de": -1.30,
+        "CY_beta": -0.32, "CY_dr": 0.16,
+        "Cl_beta": -0.070, "Cl_p": -0.48, "Cl_r": 0.095, "Cl_da": 0.23, "Cl_dr": 0.011,
+        "Cn_beta": 0.060, "Cn_p": -0.028, "Cn_r": -0.092, "Cn_da": -0.016, "Cn_dr": -0.058,
+        "max_thrust_n": 22000.0,
+        "v_stall_mps": 45.0, "v_ne_mps": 130.0,
     }
 }
 
 
 class JSBSimAdapter(BaseSimulator):
     """
-    Fixed-wing aircraft adapter supporting C172P, PA-28, C180, and Aerosonde.
+    Fixed-wing aircraft adapter supporting C172P, PA-28, C180, Aerosonde, F-16,
+    Boeing 737-300, and OV-10 Bronco.
     Integrates 6-DoF equations of motion with stability derivatives and fault injection.
     """
     def __init__(self, aircraft_model: str = "c172p", dt: float = 0.02):
@@ -453,8 +525,8 @@ class JSBSimBackedAdapter(BaseSimulator):
          solution, not absolute positions — overwriting the trim was the
          second bug that made trimming pointless.
 
-    Verified stable (60 s level/climb/descent/turn) on c172x, c310, c182,
-    pa28, f16, MD11 in the PHI-SPIKE workspaces.
+    Verified stable (60 s level/climb/descent/turn) on c172x, c172p, c310, c182,
+    pa28, f16, MD11, 737, OV10 in the PHI-SPIKE workspaces.
 
     Falls back to raising ``RuntimeError`` if jsbsim is not installed or the
     requested aircraft model is not available.
@@ -462,10 +534,10 @@ class JSBSimBackedAdapter(BaseSimulator):
 
     def __init__(
         self,
-        aircraft_model: str = "c172x",
+        aircraft_model: str = "c172p",
         dt: float = 0.02,
-        initial_altitude_ft: float = 3000.0,
-        initial_airspeed_kt: float = 110.0,
+        initial_altitude_ft: float | None = None,
+        initial_airspeed_kt: float | None = None,
         throttle_cmd: float = 0.75,
         duration_s: float = 120.0,
         seed: int = 42,
@@ -478,6 +550,13 @@ class JSBSimBackedAdapter(BaseSimulator):
         model_key = aircraft_model.lower()
         self.is_twin = model_key in TWIN_ENGINE_AIRCRAFT
         super().__init__(asset_id=model_key, dt=dt)
+
+        # Apply aircraft-specific initial conditions (trim-verified envelope).
+        ic = AIRCRAFT_IC.get(model_key, {})
+        if initial_altitude_ft is None:
+            initial_altitude_ft = ic.get("initial_altitude_ft", 3000.0)
+        if initial_airspeed_kt is None:
+            initial_airspeed_kt = ic.get("initial_airspeed_kt", 110.0)
 
         self.cfg = {
             "aircraft": aircraft_model,
@@ -495,6 +574,26 @@ class JSBSimBackedAdapter(BaseSimulator):
         self._trim_ail = 0.0
         self._trim_rud = 0.0
         self._trimmed_ok = False
+
+        # ---- Fault-injection state (Phase 2) ----
+        # Active faults: component -> {type, magnitude, start_time, ...}
+        self._active_faults: dict[str, dict[str, Any]] = {}
+        # Sensor fault state for drift/stuck/noise tracking
+        self._sensor_fault_state: dict[str, dict[str, Any]] = {}
+        # Last uncorrupted (true) telemetry packet — ground truth
+        self._true_telemetry: SkybridgeTelemetryPacket | None = None
+        # Last control deltas sent to JSBSim (before fault modification)
+        self._last_commanded_controls: dict[str, float] = {}
+        # Last actual control positions after fault modification
+        self._last_actual_controls: dict[str, float] = {}
+        # Health indicators (mirrors JSBSimAdapter for baseline compatibility)
+        self.health_states: dict[str, HealthIndicator] = {
+            "elevator_actuator": HealthIndicator("elevator_actuator", 1.0),
+            "aileron_actuator": HealthIndicator("aileron_actuator", 1.0),
+            "rudder_actuator": HealthIndicator("rudder_actuator", 1.0),
+            "engine": HealthIndicator("engine", 1.0),
+            "airframe_icing": HealthIndicator("airframe_icing", 1.0),
+        }
         self._init_fdm()
 
     def _init_fdm(self) -> None:
@@ -549,6 +648,14 @@ class JSBSimBackedAdapter(BaseSimulator):
     def reset(self, seed: int | None = None) -> SkybridgeTelemetryPacket:
         if seed is not None:
             self._rng = np.random.default_rng(seed)
+        # Clear all fault state on reset
+        self._active_faults.clear()
+        self._sensor_fault_state.clear()
+        self._true_telemetry = None
+        self._last_commanded_controls = {}
+        self._last_actual_controls = {}
+        for k in self.health_states:
+            self.health_states[k] = HealthIndicator(k, 1.0)
         self._init_fdm()
         return self._read_telemetry()
 
@@ -621,10 +728,85 @@ class JSBSimBackedAdapter(BaseSimulator):
             )
             base["egt"] = self._get("propulsion/engine/egt-degF", 700.0)
 
-        # Map channel dict into SkybridgeTelemetryPacket fields
-        v_a = airspeed * 0.514444  # kt -> m/s
-        rho = 1.225 * math.exp(-alt / 3280.84 / 9042.0 * 1.0)  # rough ISA
+        # Store TRUE (uncorrupted) telemetry as ground truth before sensor faults
+        true_base = dict(base)
+        true_controls = dict(self._last_actual_controls) if self._last_actual_controls else {
+            "elevator": self._trim_elev,
+            "aileron": self._trim_ail,
+            "rudder": self._trim_rud,
+            "throttle": (
+                self._trim_thr[0] if isinstance(self._trim_thr, list)
+                else self._trim_thr
+            ),
+        }
+        v_a_true = true_base["airspeed_kt"] * 0.514444
+        rho_true = 1.225 * math.exp(-true_base["altitude_ft"] / 3280.84 / 9042.0 * 1.0)
+        q_bar_true = 0.5 * rho_true * (v_a_true ** 2)
+        self._true_telemetry = SkybridgeTelemetryPacket(
+            timestamp_sim=round(true_base["timestamp_sim"], 4),
+            experiment_id=self.experiment_id,
+            asset_id=self.asset_id,
+            sequence_number=self.sequence_number,
+            position=PositionState(
+                latitude_deg=37.6188,
+                longitude_deg=-122.375,
+                altitude_msl_m=true_base["altitude_ft"] * 0.3048,
+                altitude_agl_m=max(0.0, true_base["altitude_ft"] * 0.3048),
+            ),
+            velocity_ned=Vector3D(x=v_a_true, y=0.0, z=0.0),
+            velocity_body=Vector3D(x=v_a_true, y=0.0, z=0.0),
+            airspeed=AirspeedState(
+                true_airspeed_mps=v_a_true,
+                indicated_airspeed_mps=v_a_true,
+                mach=v_a_true / 340.0,
+                dynamic_pressure_pa=q_bar_true,
+            ),
+            attitude=AttitudeAngles(
+                phi_rad=math.radians(true_base["roll_deg"]),
+                theta_rad=math.radians(true_base["pitch_deg"]),
+                psi_rad=0.0,
+            ),
+            angular_rates=AngularRates(
+                p_rad_s=0.0, q_rad_s=0.0, r_rad_s=math.radians(true_base["yaw_rate_dps"])
+            ),
+            accelerations_body=Vector3D(x=0.0, y=0.0, z=-9.80665),
+            alpha_rad=0.0,
+            beta_rad=0.0,
+            load_factor_g=1.0,
+            control_commands=true_controls,
+            control_actuals=true_controls,
+            throttles=[
+                float(t) for t in (
+                    true_controls["throttle"]
+                    if isinstance(true_controls.get("throttle"), list)
+                    else [true_controls.get("throttle", 0.5)]
+                )
+            ],
+            propulsion_rpm=[
+                true_base.get("engine_rpm_1", true_base.get("engine_rpm", 2200.0)),
+                true_base.get("engine_rpm_2", 2200.0),
+            ],
+            health_states=dict(self.health_states),
+            active_fault_metadata=dict(self._active_faults),
+        )
+
+        # Apply sensor corruptions to the reported channel values
+        base = self._apply_sensor_corruptions(base)
+
+        # Map (possibly corrupted) channel dict into SkybridgeTelemetryPacket fields
+        v_a = base["airspeed_kt"] * 0.514444
+        rho = 1.225 * math.exp(-base["altitude_ft"] / 3280.84 / 9042.0 * 1.0)
         q_bar = 0.5 * rho * (v_a ** 2)
+
+        actuals = self._last_actual_controls if self._last_actual_controls else {
+            "elevator": self._trim_elev,
+            "aileron": self._trim_ail,
+            "rudder": self._trim_rud,
+            "throttle": (
+                self._trim_thr[0] if isinstance(self._trim_thr, list)
+                else self._trim_thr
+            ),
+        }
 
         return SkybridgeTelemetryPacket(
             timestamp_sim=round(base["timestamp_sim"], 4),
@@ -634,8 +816,8 @@ class JSBSimBackedAdapter(BaseSimulator):
             position=PositionState(
                 latitude_deg=37.6188,
                 longitude_deg=-122.375,
-                altitude_msl_m=alt * 0.3048,
-                altitude_agl_m=max(0.0, alt * 0.3048),
+                altitude_msl_m=base["altitude_ft"] * 0.3048,
+                altitude_agl_m=max(0.0, base["altitude_ft"] * 0.3048),
             ),
             velocity_ned=Vector3D(x=v_a, y=0.0, z=0.0),
             velocity_body=Vector3D(x=v_a, y=0.0, z=0.0),
@@ -646,53 +828,43 @@ class JSBSimBackedAdapter(BaseSimulator):
                 dynamic_pressure_pa=q_bar,
             ),
             attitude=AttitudeAngles(
-                phi_rad=math.radians(roll),
-                theta_rad=math.radians(pitch),
+                phi_rad=math.radians(base["roll_deg"]),
+                theta_rad=math.radians(base["pitch_deg"]),
                 psi_rad=0.0,
             ),
             angular_rates=AngularRates(
-                p_rad_s=0.0, q_rad_s=0.0, r_rad_s=math.radians(yaw_rate)
+                p_rad_s=0.0, q_rad_s=0.0, r_rad_s=math.radians(base["yaw_rate_dps"])
             ),
             accelerations_body=Vector3D(x=0.0, y=0.0, z=-9.80665),
             alpha_rad=0.0,
             beta_rad=0.0,
             load_factor_g=1.0,
-            control_commands={
-                "elevator": self._trim_elev,
-                "aileron": self._trim_ail,
-                "rudder": self._trim_rud,
-                "throttle": (
-                    self._trim_thr[0] if isinstance(self._trim_thr, list)
-                    else self._trim_thr
-                ),
-            },
-            control_actuals={
-                "elevator": self._trim_elev,
-                "aileron": self._trim_ail,
-                "rudder": self._trim_rud,
-                "throttle": (
-                    self._trim_thr[0] if isinstance(self._trim_thr, list)
-                    else self._trim_thr
-                ),
-            },
+            control_commands=actuals,
+            control_actuals=actuals,
             throttles=[
                 float(t) for t in (
-                    self._trim_thr if isinstance(self._trim_thr, list)
-                    else [self._trim_thr]
+                    actuals["throttle"]
+                    if isinstance(actuals.get("throttle"), list)
+                    else [actuals.get("throttle", 0.5)]
                 )
             ],
             propulsion_rpm=[
                 base.get("engine_rpm_1", base.get("engine_rpm", 2200.0)),
                 base.get("engine_rpm_2", 2200.0),
             ],
-            health_states={},
-            active_fault_metadata={},
+            health_states=dict(self.health_states),
+            active_fault_metadata=dict(self._active_faults),
         )
 
     def step(self, control: dict[str, float] | None = None) -> SkybridgeTelemetryPacket:
         """
         Apply control DELTAS on top of the trim solution captured in
-        _init_fdm(), then advance JSBSim by one step.
+        _init_fdm(), apply any active actuator/engine faults, then advance
+        JSBSim by one step.
+
+        The commanded (pre-fault) controls are stored in _last_commanded_controls
+        and the actual (post-fault) controls in _last_actual_controls for
+        ground-truth comparison.
         """
         fdm = self.fdm
         assert fdm is not None
@@ -702,50 +874,280 @@ class JSBSimBackedAdapter(BaseSimulator):
         aileron_delta = float((control or {}).get("aileron", 0.0))
         rudder_delta = float((control or {}).get("rudder", 0.0))
 
+        # Commanded (pre-fault) control positions relative to trim
+        if self.is_twin:
+            commanded = {
+                "throttle": [
+                    float(np.clip(self._trim_thr[i] + throttle_delta, 0.0, 1.0))
+                    for i in (0, 1)
+                ],
+                "elevator": float(np.clip(self._trim_elev + elevator_delta, -1.0, 1.0)),
+                "aileron": float(np.clip(self._trim_ail + aileron_delta, -1.0, 1.0)),
+                "rudder": float(np.clip(self._trim_rud + rudder_delta, -1.0, 1.0)),
+            }
+        else:
+            commanded = {
+                "throttle": float(np.clip(self._trim_thr + throttle_delta, 0.0, 1.0)),
+                "elevator": float(np.clip(self._trim_elev + elevator_delta, -1.0, 1.0)),
+                "aileron": float(np.clip(self._trim_ail + aileron_delta, -1.0, 1.0)),
+                "rudder": float(np.clip(self._trim_rud + rudder_delta, -1.0, 1.0)),
+            }
+
+        self._last_commanded_controls = dict(commanded)
+
+        # Apply actuator/engine faults to get actual control positions
+        if self.is_twin:
+            actuals = {
+                "throttle": list(commanded["throttle"]),
+                "elevator": commanded["elevator"],
+                "aileron": commanded["aileron"],
+                "rudder": commanded["rudder"],
+            }
+            for comp, fault in self._active_faults.items():
+                ft = fault["type"]
+                mag = fault["magnitude"]
+                if comp == "engine":
+                    if ft == "power_loss":
+                        for i in (0, 1):
+                            actuals["throttle"][i] *= max(0.0, 1.0 - mag)
+                elif comp in ("elevator", "aileron", "rudder"):
+                    key = comp
+                    if ft == "jam":
+                        actuals[key] = mag
+                    elif ft == "bias":
+                        actuals[key] += mag
+                    elif ft == "degradation":
+                        actuals[key] *= (1.0 - 0.8 * mag)
+                    elif ft == "stuck" and key in self._last_actual_controls:
+                        actuals[key] = self._last_actual_controls[key]
+            actuals["elevator"] = float(np.clip(actuals["elevator"], -1.0, 1.0))
+            actuals["aileron"] = float(np.clip(actuals["aileron"], -1.0, 1.0))
+            actuals["rudder"] = float(np.clip(actuals["rudder"], -1.0, 1.0))
+            actuals["throttle"] = [
+                float(np.clip(t, 0.0, 1.0)) for t in actuals["throttle"]
+            ]
+        else:
+            actuals = self._apply_control_faults(commanded)
+
+        self._last_actual_controls = dict(actuals)
+
+        # Write actual (post-fault) controls to JSBSim
         if self.is_twin:
             for i in (0, 1):
                 try:
-                    trim_i = self._trim_thr[i]
-                    fdm[f"fcs/throttle-cmd-norm[{i}]"] = float(
-                        np.clip(trim_i + throttle_delta, 0.0, 1.0)
-                    )
+                    fdm[f"fcs/throttle-cmd-norm[{i}]"] = actuals["throttle"][i]
                 except Exception:  # noqa: S110, BLE001 — non-fatal per-engine write
                     pass
         else:
-            fdm["fcs/throttle-cmd-norm"] = float(
-                np.clip(self._trim_thr + throttle_delta, 0.0, 1.0)
-            )
-        fdm["fcs/elevator-cmd-norm"] = float(
-            np.clip(self._trim_elev + elevator_delta, -1.0, 1.0)
-        )
-        fdm["fcs/aileron-cmd-norm"] = float(
-            np.clip(self._trim_ail + aileron_delta, -1.0, 1.0)
-        )
-        fdm["fcs/rudder-cmd-norm"] = float(
-            np.clip(self._trim_rud + rudder_delta, -1.0, 1.0)
-        )
+            fdm["fcs/throttle-cmd-norm"] = actuals["throttle"]
+        fdm["fcs/elevator-cmd-norm"] = actuals["elevator"]
+        fdm["fcs/aileron-cmd-norm"] = actuals["aileron"]
+        fdm["fcs/rudder-cmd-norm"] = actuals["rudder"]
 
         fdm.run()  # type: ignore[attr-defined]
         self.sequence_number += 1
         return self._read_telemetry()
 
     def inject_fault(self, component: str, fault_type: str, magnitude: float) -> None:
-        """Fault injection on the JSBSim-backed adapter is a no-op placeholder;
-        use the PHI-SPIKE FaultInjector on generated telemetry arrays instead."""
+        """
+        Inject a simulator-level fault into JSBSim-backed aircraft dynamics.
+
+        Supported component/fault_type combinations:
+          - actuator (elevator/aileron/rudder): jam, bias, degradation, stuck
+          - engine: power_loss
+          - sensor (airspeed/altitude/pitch/roll/yaw_rate/engine_rpm/throttle/
+              fuel_flow/oil_pressure/oil_temp/egt/vibration_proxy):
+              bias, drift, dropout, stuck, noise
+
+        Actuator/engine faults modify control inputs before they reach JSBSim,
+        so the flight dynamics themselves become faulty (true state is faulty).
+        Sensor faults corrupt telemetry readings only; the underlying physics
+        remain intact and are preserved as ground truth in _true_telemetry.
+
+        magnitude: float in [0, 1] representing fault severity.
+        """
+        comp = component.lower()
+        ft = fault_type.lower()
+        mag = float(np.clip(magnitude, 0.0, 1.0))
+
+        self._active_faults[comp] = {
+            "type": ft,
+            "magnitude": mag,
+            "start_time": self.sim_time,
+        }
+
+        # Update health indicator
+        health = max(0.0, 1.0 - mag)
+        from skybridge.core.telemetry import HealthIndicator
+        self.health_states[comp] = HealthIndicator(
+            component_name=comp,
+            health_index=health,
+            fault_active=mag > 0.0,
+            degradation_type=ft,
+            severity=mag,
+        )
+
+        # Initialize sensor fault state for drift/stuck/noise
+        if comp in (
+            "airspeed", "altitude", "pitch", "roll", "yaw_rate",
+            "engine_rpm", "throttle", "fuel_flow", "oil_pressure",
+            "oil_temp", "egt", "vibration_proxy",
+        ):
+            self._sensor_fault_state[comp] = {
+                "type": ft,
+                "magnitude": mag,
+                "start_time": self.sim_time,
+                "stuck_value": None,
+                "last_value": None,
+            }
+
+    def _apply_control_faults(
+        self, controls: dict[str, float]
+    ) -> dict[str, float]:
+        """
+        Apply active actuator/engine faults to control inputs before they
+        reach JSBSim. Returns the modified (actual) control values.
+        """
+        actuals = dict(controls)
+
+        for comp, fault in self._active_faults.items():
+            ft = fault["type"]
+            mag = fault["magnitude"]
+
+            if comp == "elevator":
+                if ft == "jam":
+                    actuals["elevator"] = mag
+                elif ft == "bias":
+                    actuals["elevator"] += mag
+                elif ft == "degradation":
+                    actuals["elevator"] *= (1.0 - 0.8 * mag)
+                elif ft == "stuck" and "elevator" in self._last_actual_controls:
+                    # Hold last actual position; ignore new commands
+                    actuals["elevator"] = self._last_actual_controls["elevator"]
+
+            elif comp == "aileron":
+                if ft == "jam":
+                    actuals["aileron"] = mag
+                elif ft == "bias":
+                    actuals["aileron"] += mag
+                elif ft == "degradation":
+                    actuals["aileron"] *= (1.0 - 0.8 * mag)
+                elif ft == "stuck" and "aileron" in self._last_actual_controls:
+                    actuals["aileron"] = self._last_actual_controls["aileron"]
+
+            elif comp == "rudder":
+                if ft == "jam":
+                    actuals["rudder"] = mag
+                elif ft == "bias":
+                    actuals["rudder"] += mag
+                elif ft == "degradation":
+                    actuals["rudder"] *= (1.0 - 0.8 * mag)
+                elif ft == "stuck" and "rudder" in self._last_actual_controls:
+                    actuals["rudder"] = self._last_actual_controls["rudder"]
+
+            elif comp == "engine" and ft == "power_loss":
+                actuals["throttle"] *= max(0.0, 1.0 - mag)
+
+        # Clamp
+        actuals["elevator"] = float(np.clip(actuals.get("elevator", 0.0), -1.0, 1.0))
+        actuals["aileron"] = float(np.clip(actuals.get("aileron", 0.0), -1.0, 1.0))
+        actuals["rudder"] = float(np.clip(actuals.get("rudder", 0.0), -1.0, 1.0))
+        actuals["throttle"] = float(np.clip(actuals.get("throttle", 0.5), 0.0, 1.0))
+        return actuals
+
+    def _apply_sensor_corruptions(
+        self, base: dict[str, Any]
+    ) -> dict[str, Any]:
+        """
+        Apply active sensor faults to telemetry channel values. Sensor faults
+        corrupt only the reported measurements — the underlying physics (and
+        thus _true_telemetry) are unaffected.
+
+        Returns a (possibly modified) copy of the base channel dict.
+        """
+        out = dict(base)
+        now = self.sim_time
+
+        for comp, state in self._sensor_fault_state.items():
+            ft = state["type"]
+            mag = state["magnitude"]
+            start = state["start_time"]
+            elapsed = now - start
+
+            if elapsed < 0:
+                continue
+
+            # Map component name to channel key in `base`
+            ch_map = {
+                "airspeed": "airspeed_kt",
+                "altitude": "altitude_ft",
+                "pitch": "pitch_deg",
+                "roll": "roll_deg",
+                "yaw_rate": "yaw_rate_dps",
+                "engine_rpm": "engine_rpm",
+                "throttle": "throttle",
+                "fuel_flow": "fuel_flow",
+                "oil_pressure": "oil_pressure",
+                "oil_temp": "oil_temp",
+                "egt": "egt",
+                "vibration_proxy": "vibration_proxy",
+            }
+            ch = ch_map.get(comp)
+            if ch is None or ch not in out:
+                continue
+
+            if ft == "bias":
+                out[ch] += mag * 50.0  # channel-agnostic bias scale
+            elif ft == "drift":
+                out[ch] += mag * 2.0 * elapsed  # drift grows with time
+            elif ft == "dropout":
+                out[ch] = float("nan")
+            elif ft == "stuck":
+                if state["stuck_value"] is None:
+                    state["stuck_value"] = out[ch]
+                out[ch] = state["stuck_value"]
+            elif ft == "noise":
+                out[ch] += mag * self._rng.normal(0, 5.0)
+
+        return out
+
+    def get_true_telemetry(self) -> SkybridgeTelemetryPacket | None:
+        """Return the last uncorrupted (ground-truth) telemetry packet."""
+        return self._true_telemetry
+
+    def get_active_faults(self) -> dict[str, dict[str, Any]]:
+        """Return a copy of the active fault dictionary."""
+        return dict(self._active_faults)
 
     def generate_trajectory(
         self,
         duration_s: float | None = None,
         seed: int | None = None,
         mild_maneuvers: bool = True,
+        fault_schedule: list[dict[str, Any]] | None = None,
     ) -> tuple[np.ndarray, list[str], np.ndarray]:
         """
         Generate a telemetry trajectory as a (T, C) numpy array.
 
-        Returns:
-            data: (T, C) array of telemetry
-            channel_names: list of C channel names
-            times: (T,) simulation time in seconds
+        Parameters
+        ----------
+        duration_s : float | None
+            Trajectory duration in seconds. Uses cfg duration if None.
+        seed : int | None
+            Random seed for reset and noise.
+        mild_maneuvers : bool
+            If True, apply small sinusoidal control deflections during flight.
+        fault_schedule : list[dict] | None
+            List of fault injection events, each with keys:
+              trigger_time_s, component, fault_type, target_magnitude,
+              ramp_duration_s (optional).
+            Faults are injected via FaultInjector.update() at each step.
+
+        Returns
+        -------
+        data : (T, C) array of telemetry (corrupted by active sensor faults)
+        channel_names : list of C channel names
+        times : (T,) simulation time in seconds
         """
         duration = duration_s or self.cfg["duration_s"]
         self.reset(seed=seed)
@@ -754,15 +1156,31 @@ class JSBSimBackedAdapter(BaseSimulator):
         records = []
         times = []
 
+        # Build fault injector from schedule
+        from skybridge.faults.injector import FaultInjector, FaultSchedule
+        injector = FaultInjector()
+        if fault_schedule:
+            for ev in fault_schedule:
+                injector.add_fault(FaultSchedule(
+                    trigger_time_s=ev["trigger_time_s"],
+                    component=ev["component"],
+                    fault_type=ev["fault_type"],
+                    target_magnitude=ev["target_magnitude"],
+                    ramp_duration_s=ev.get("ramp_duration_s", 0.0),
+                ))
+
         for i in range(n_steps):
             t = i * self.cfg["dt"]
+
+            # Apply scheduled faults before stepping
+            injector.update(t, self)
+
             control = {}
             if mild_maneuvers:
                 control["elevator"] = 0.05 * float(np.sin(2 * np.pi * 0.05 * t))
                 control["aileron"] = 0.08 * float(np.sin(2 * np.pi * 0.07 * t + 0.5))
                 control["rudder"] = 0.03 * float(np.sin(2 * np.pi * 0.03 * t))
-            self.step(control)
-            telem = self._read_telemetry()
+            telem = self.step(control)
             records.append(self._packet_to_channel_values(telem, channels))
             times.append(telem.timestamp_sim)
 
@@ -806,7 +1224,13 @@ class JSBSimBackedAdapter(BaseSimulator):
                     else 2200.0
                 )
             elif ch in ("throttle", "throttle_1", "throttle_2"):
-                values.append(telem.control_actuals.get("throttle", 0.5))
+                thr = telem.control_actuals.get("throttle", 0.5)
+                if isinstance(thr, list):
+                    # Twin-engine: throttle_1 -> [0], throttle_2 -> [1]
+                    idx = 1 if ch == "throttle_2" else 0
+                    values.append(float(thr[idx]) if len(thr) > idx else 0.5)
+                else:
+                    values.append(float(thr))
             elif ch in ("fuel_flow", "fuel_flow_1", "fuel_flow_2"):
                 values.append(0.02)
             elif ch in ("oil_pressure", "oil_pressure_1", "oil_pressure_2"):

@@ -125,14 +125,15 @@ class TestNoSilentZeroScoring:
             source_aircraft="c172p",
             target_aircraft="pa28",
             flight_duration_s=5.0,
+            fault_start_s=2.0,
             n_sim_seeds=1,
             n_training_seeds=2,
         )
         results = exp.run_all()
-        # L1 and L2 should have results for all 4 baselines.
+        # L1 and L2 should have results for all 6 baselines.
         for rung in ("L1", "L2"):
             rung_result = results[rung]
-            assert len(rung_result.results) == 4, (
+            assert len(rung_result.results) == 6, (
                 f"{rung} missing baseline results: {list(rung_result.results.keys())}"
             )
             for name, br in rung_result.results.items():
@@ -151,6 +152,7 @@ class TestLatencyReporting:
             source_aircraft="c172p",
             target_aircraft="pa28",
             flight_duration_s=5.0,
+            fault_start_s=2.0,
             n_sim_seeds=1,
         )
         results = exp.run_all()

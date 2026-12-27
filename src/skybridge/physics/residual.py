@@ -242,10 +242,18 @@ class PhysicsResidualEngine:
         if len(data) < 2:
             return 0.0
         d = np.diff(data, axis=0)
-        limits = np.array(
-            [5.0, 50.0, 5.0, 8.0, 20.0, 100.0, 0.2, 0.05, 5.0, 3.0, 20.0, 0.5]
-        )
-        jumps = np.abs(d) > limits
+        n_channels = data.shape[1]
+        if self.twin_engine and n_channels == 18:
+            limits = np.array(
+                [5.0, 50.0, 5.0, 8.0, 20.0, 100.0, 100.0,
+                 0.2, 0.05, 5.0, 3.0, 20.0, 0.5,
+                 0.2, 0.05, 5.0, 3.0, 20.0]
+            )
+        else:
+            limits = np.array(
+                [5.0, 50.0, 5.0, 8.0, 20.0, 100.0, 0.2, 0.05, 5.0, 3.0, 20.0, 0.5]
+            )
+        jumps = np.abs(d) > limits[:n_channels]
         return float(np.mean(jumps))
 
     def temporal_residual_consistency(self, residual: np.ndarray, window: int = 5) -> np.ndarray:

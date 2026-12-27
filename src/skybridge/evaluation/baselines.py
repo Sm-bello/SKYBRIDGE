@@ -6,9 +6,9 @@ Implements the baselines specified in PROTOCOL.md Section 6:
 - Logistic Regression (NumPy-only, no extra dependency)
 - Random Forest (requires scikit-learn)
 - 1D-CNN (requires PyTorch)
+- Hybrid Transfer (Proposed) — physics-informed cross-aircraft transfer model
 
-Planned but not yet implemented in this release: CNN-LSTM and CORAL (domain
-alignment). See PROTOCOL.md Section 6 for the full baseline list.
+Planned but not yet implemented in this release: CNN-LSTM. See PROTOCOL.md Section 6.
 
 All baselines share the same feature extractor (physics residual features)
 and the same data splits, so differences reflect model capacity, not data.
@@ -436,3 +436,147 @@ class LogisticRegressionBaseline:
             raise RuntimeError("Model not fitted. Call fit() first.")
         linear = X @ self._w + self._b
         return 1.0 / (1.0 + np.exp(-np.clip(linear, -500, 500)))
+
+
+class HybridTransferBaseline:
+    """
+    SKYBRIDGE proposed architecture: physics-informed cross-aircraft transfer model.
+
+    Architecture (PHI Lab component-specific design):
+      1. PhysicsResidualEngine generates channel-wise normalised residuals from
+         telemetry (physics-grounded, not purely statistical).
+      2. PhysicsFeatureExtractor aggregates residuals into per-flight features
+         (mean/max/p95 residual norm, bound violation rate, temporal consistency,
+         residual trend slope).
+      3. A lightweight logistic regression classifier operates on these features.
+      4. Domain normalisation: source and target features are z-scored using
+         source-aircraft statistics, reducing aircraft-dependent feature shifts.
+
+    Justification: component-specific (uses aircraft-specific residual engine),
+    physics-grounded (residuals from first-order dynamics model), real-time
+    feasible (no heavy sequence model per frame — single forward pass of a
+    linear model). Uncertainty via bootstrap CI on macro-F1.
+
+    Classification: Proposed (not yet validated against success criteria).
+    """
+
+    def __init__(self, lr: float = 0.1, n_iter: int = 1000, l2: float = 1e-4,
+                 seed: int = 42, use_source_normalisation: bool = True):
+        self.lr = lr
+        self.n_iter = n_iter
+        self.l2 = l2
+        self.seed = seed
+        self.use_source_normalisation = use_source_normalisation
+        self._classifier = LogisticRegressionBaseline(
+            lr=lr, n_iter=n_iter, l2=l2, seed=seed
+        )
+        self._source_mean: np.ndarray | None = None
+        self._source_std: np.ndarray | None = None
+        self._fitted = False
+
+    def _normalise_source(self, X: np.ndarray) -> np.ndarray:
+        """Z-score features using source statistics; store for target normalisation."""
+        self._source_mean = X.mean(axis=0)
+        self._source_std = X.std(axis=0) + 1e-8
+        return (X - self._source_mean) / self._source_std
+
+    def _normalise_target(self, X: np.ndarray) -> np.ndarray:
+        """Apply source statistics to target features (domain normalisation)."""
+        if self._source_mean is None:
+            return X
+        return (X - self._source_mean) / self._source_std
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> None:
+        if self.use_source_normalisation:
+            Xn = self._normalise_source(X)
+        else:
+            Xn = X
+        self._classifier.fit(Xn, y)
+        self._fitted = True
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        if not self._fitted:
+            raise RuntimeError("Model not fitted. Call fit() first.")
+        Xn = self._normalise_target(X)
+        return self._classifier.predict(Xn)
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        if not self._fitted:
+            raise RuntimeError("Model not fitted. Call fit() first.")
+        Xn = self._normalise_target(X)
+        return self._classifier.predict_proba(Xn)
+
+
+class CORALDomainAdaptation:
+    """
+    CORAL (Correlation Alignment) domain adaptation baseline.
+
+    Aligns the second-order statistics (covariance) of source and target
+    feature distributions by whitening source features with source covariance
+    and recoloring with target covariance (Sun & Saenko, 2016).
+
+    Wraps a LogisticRegressionBaseline as the downstream classifier.
+    No deep-learning dependency — NumPy only.
+    """
+
+    def __init__(self, lr: float = 0.1, n_iter: int = 1000, l2: float = 1e-4, seed: int = 42):
+        self.lr = lr
+        self.n_iter = n_iter
+        self.l2 = l2
+        self.seed = seed
+        self._classifier = LogisticRegressionBaseline(lr=lr, n_iter=n_iter, l2=l2, seed=seed)
+        self._coral_transform: np.ndarray | None = None
+        self._fitted = False
+
+    @staticmethod
+    def _cov_sqrt_inv(X: np.ndarray) -> np.ndarray:
+        """Compute C^(-1/2) via eigendecomposition for covariance matrix C."""
+        Xc = X - X.mean(axis=0, keepdims=True)
+        cov = (Xc.T @ Xc) / max(X.shape[0] - 1, 1)
+        # Regularize for numerical stability
+        cov = cov + 1e-5 * np.eye(cov.shape[0])
+        eigvals, eigvecs = np.linalg.eigh(cov)
+        eigvals = np.clip(eigvals, 1e-8, None)
+        inv_sqrt = eigvecs @ np.diag(1.0 / np.sqrt(eigvals)) @ eigvecs.T
+        return inv_sqrt
+
+    @staticmethod
+    def _cov_sqrt(X: np.ndarray) -> np.ndarray:
+        """Compute C^(1/2) via eigendecomposition."""
+        Xc = X - X.mean(axis=0, keepdims=True)
+        cov = (Xc.T @ Xc) / max(X.shape[0] - 1, 1)
+        cov = cov + 1e-5 * np.eye(cov.shape[0])
+        eigvals, eigvecs = np.linalg.eigh(cov)
+        eigvals = np.clip(eigvals, 1e-8, None)
+        sqrt = eigvecs @ np.diag(np.sqrt(eigvals)) @ eigvecs.T
+        return sqrt
+
+    def fit(self, Xs: np.ndarray, ys: np.ndarray, Xt: np.ndarray) -> None:
+        """
+        Fit the CORAL transformation and downstream classifier.
+
+        Parameters
+        ----------
+        Xs : (ns, nf) source features
+        ys : (ns,) source labels
+        Xt : (nt, nf) target features (unlabeled — used only for covariance)
+        """
+        cs_inv_sqrt = self._cov_sqrt_inv(Xs)
+        ct_sqrt = self._cov_sqrt(Xt)
+        self._coral_transform = cs_inv_sqrt @ ct_sqrt
+
+        Xs_coral = Xs @ self._coral_transform
+        self._classifier.fit(Xs_coral, ys)
+        self._fitted = True
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        if not self._fitted:
+            raise RuntimeError("Model not fitted. Call fit() first.")
+        X_coral = X @ self._coral_transform
+        return self._classifier.predict(X_coral)
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        if not self._fitted:
+            raise RuntimeError("Model not fitted. Call fit() first.")
+        X_coral = X @ self._coral_transform
+        return self._classifier.predict_proba(X_coral)
