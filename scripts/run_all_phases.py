@@ -90,27 +90,21 @@ def run_rung(rung_id: str, source, targets, sim_seeds: int, training_seeds: int)
         source_aircraft=source[0] if isinstance(source, tuple) else source,
         target_aircraft=targets[0] if isinstance(targets, tuple) else targets,
         flight_duration_s=60.0,
-        sim_seeds=sim_seeds,
-        training_seeds=training_seeds,
+        n_sim_seeds=sim_seeds,
+        n_training_seeds=training_seeds,
         dt=0.02,
         severity_levels=[0.10, 0.25, 0.50, 0.75, 1.00],
     )
 
     if rung_id == "L5":
-        results = exp.run_multi_source_rung(
-            source_aircrafts=list(source),
-            target_aircrafts=list(targets),
-        )
+        results = exp.run_l5_multi_source()
     elif rung_id == "L6":
-        results = exp.run_few_shot_rung(
-            source_aircraft=source,
-            target_aircraft=targets,
-            n_healthy_target_flights=5,
-        )
+        results = exp.run_l6_few_shot(n_healthy_target=5)
     else:
-        results = exp.run_rung(
-            source_aircraft=source,
-            target_aircraft=targets,
+        results = exp._run_rung(
+            rung=f"{rung_id.lower()}_rung",
+            source=source,
+            target=targets,
         )
 
     return results
@@ -144,8 +138,9 @@ def main() -> int:
         results = run_rung(rung_id, source, targets, sim_seeds, training_seeds)
         all_results[rung_id] = results
 
-        # Extract macro-F1 for pass/fail check
-        macro_f1 = results.get("macro_f1")
+        # Extract macro-F1 for pass/fail check (use Hybrid Transfer as primary)
+        hybrid = results.results.get("Hybrid Transfer (Proposed)")
+        macro_f1 = hybrid.macro_f1 if hybrid is not None else None
         threshold = REQUIREMENTS[rung_id]
         passed = macro_f1 is not None and macro_f1 >= threshold
         pass_fail[rung_id] = {
@@ -189,7 +184,7 @@ def main() -> int:
     for rung_id in rungs_to_run:
         pf = pass_fail.get(rung_id, {})
         status = "PASS" if pf.get("passed") else "FAIL"
-        print(f"  Rung {rung_id}: macro-F1={pf.get('macro_f1'):.4f} "
+        print(f"  Rung {rung_id}: macro-F1={(pf.get('macro_f1') or 0.0):.4f} "
               f"(threshold={pf.get('threshold'):.2f}) -> {status}")
         if not pf.get("passed"):
             all_passed = False

@@ -530,23 +530,49 @@ class CORALDomainAdaptation:
 
     @staticmethod
     def _cov_sqrt_inv(X: np.ndarray) -> np.ndarray:
-        """Compute C^(-1/2) via eigendecomposition for covariance matrix C."""
+        """Compute C^(-1/2) via eigendecomposition for covariance matrix C.
+
+        Falls back to SVD, then to identity (no whitening) if both fail.
+        """
         Xc = X - X.mean(axis=0, keepdims=True)
         cov = (Xc.T @ Xc) / max(X.shape[0] - 1, 1)
-        # Regularize for numerical stability
-        cov = cov + 1e-5 * np.eye(cov.shape[0])
-        eigvals, eigvecs = np.linalg.eigh(cov)
+        n = cov.shape[0]
+        # Strong regularization for ill-conditioned covariance
+        reg = 1e-3 * np.trace(cov) / n + 1e-6
+        cov = cov + reg * np.eye(n)
+        try:
+            eigvals, eigvecs = np.linalg.eigh(cov)
+        except np.linalg.LinAlgError:
+            try:
+                U, S, Vt = np.linalg.svd(cov)
+                S_inv_sqrt = 1.0 / np.sqrt(np.maximum(S, 1e-8))
+                return (U * S_inv_sqrt) @ Vt
+            except np.linalg.LinAlgError:
+                return np.eye(n)
         eigvals = np.clip(eigvals, 1e-8, None)
         inv_sqrt = eigvecs @ np.diag(1.0 / np.sqrt(eigvals)) @ eigvecs.T
         return inv_sqrt
 
     @staticmethod
     def _cov_sqrt(X: np.ndarray) -> np.ndarray:
-        """Compute C^(1/2) via eigendecomposition."""
+        """Compute C^(1/2) via eigendecomposition.
+
+        Falls back to SVD, then to identity if both fail.
+        """
         Xc = X - X.mean(axis=0, keepdims=True)
         cov = (Xc.T @ Xc) / max(X.shape[0] - 1, 1)
-        cov = cov + 1e-5 * np.eye(cov.shape[0])
-        eigvals, eigvecs = np.linalg.eigh(cov)
+        n = cov.shape[0]
+        reg = 1e-3 * np.trace(cov) / n + 1e-6
+        cov = cov + reg * np.eye(n)
+        try:
+            eigvals, eigvecs = np.linalg.eigh(cov)
+        except np.linalg.LinAlgError:
+            try:
+                U, S, Vt = np.linalg.svd(cov)
+                S_sqrt = np.sqrt(np.maximum(S, 1e-8))
+                return (U * S_sqrt) @ Vt
+            except np.linalg.LinAlgError:
+                return np.eye(n)
         eigvals = np.clip(eigvals, 1e-8, None)
         sqrt = eigvecs @ np.diag(np.sqrt(eigvals)) @ eigvecs.T
         return sqrt
